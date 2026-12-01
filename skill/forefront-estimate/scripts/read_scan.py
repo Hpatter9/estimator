@@ -106,10 +106,10 @@ def main(argv=None) -> int:
         extra = r.openings + [f"fixture: {f}" for f in r.fixtures]
         if extra:
             print(f"  {r.name}: " + "; ".join(extra))
-    # What Hunter said while scanning each room (damage, materials, what's being replaced): his walk notes for it.
+    # Notes Hunter typed on a room in the app (damage, materials, what's being replaced).
     said = [r for r in rooms if r.notes]
     if said:
-        print("\nSaid while scanning:")
+        print("\nRoom notes:")
         for r in said:
             print(f"  {r.name}: {r.notes}")
     if args.json:

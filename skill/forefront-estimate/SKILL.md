@@ -38,9 +38,9 @@ hub, the job folder's `estimate/` directory).
   height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter LF (doorways out: the baseboard
   run) and ceiling perimeter LF, measured with the iPhone's LiDAR, plus the doors, windows and the fixtures it saw
   (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
-  gives a different height, pass `--height "Kitchen=9"`. Its "Said while scanning" lines are what Hunter said in
-  each room during the scan (damage, materials, what's being replaced): treat them like the walk transcript for that
-  room, and ask when they leave something open. The matching `room-scan-....png` is the floor plan with
+  gives a different height, pass `--height "Kitchen=9"`. Its "Room notes" lines are what Hunter typed on a room in the
+  app (damage, materials, what's being replaced): use them with the walk transcript, and ask when they leave something
+  open. The matching `room-scan-....png` is the floor plan with
   every wall's length: use it as the job's sketch page (`sketches`). Rooms that weren't scanned still come from the
   DocuSketch floor plans below.
 - **Measurements (DocuSketch floor plans)**: DocuSketch's .ESX is encrypted and can't be read, so don't open or ask
