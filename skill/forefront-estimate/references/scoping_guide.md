@@ -37,6 +37,9 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
   "Detach & Reset Light fixture" per fixture, smoke/CO detectors, fan covers.
 
 **Each affected room**, as applicable:
+- Framing: check the bottom track/plate and stud ends in every open wall (photos and walk transcript). Rusted or
+  loose steel track, rusted stud ends, or rotted wood plates get their own Framing line items (SKILL.md,
+  "Framing under a flood cut"). Drywall items don't include them.
 - Drywall: mask wall (per LF), mask per SF for drywall work, drywall (hung, taped, ready for texture), tape joint
   for new to existing (per LF), texture to match, PVA primer before texture on skim coat areas.
 - Painting: mask/prep for paint, mask the floor, seal/prime then paint repaired area (two coats on patches),

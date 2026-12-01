@@ -54,6 +54,11 @@ hub, the job folder's `estimate/` directory).
 - **Photos**: for a zip or several images, run `python scripts/photo_sheets.py photos.zip --out photos/` and view
   the contact sheets. Open single `photo_###.jpg` files only where you need detail. Note what the photos show
   that matters for scope: materials, damage extent, texture, trim profile, cabinets, flooring type.
+  **Look at the framing in every post-demo photo** where a wall is open: bottom track/plate, stud bottoms, sill
+  plates and corners. Rust on steel studs or track, track pulled loose or bent, studs no longer fastened to
+  the floor, and rotted, stained or delaminated wood plates are structural repairs that drywall line items don't
+  cover. Scope them (see "Framing" in the scoping rules). AI summaries of CompanyCam photos mention framing only
+  in passing ("a loose, bent piece of metal track lies on the floor"), so open the photos of open walls and look.
 - **CompanyCam**: a shared gallery link (`app.companycam.com/galleries/...`) opens without a login; a project link
   (`/projects/...`) needs the user signed in. The gallery is built by JavaScript, so a plain WebFetch only returns
   the page shell: open it in the browser (built-in browser or Chrome), click a thumbnail to get the lightbox,
@@ -63,6 +68,13 @@ hub, the job folder's `estimate/` directory).
   mirrors, tub surround. Prefer what they show over guesses from post-demo photos.
 - **Notes**: the estimator's notes say which rooms are affected and what's being done. They win over
   assumptions.
+- **Walk transcript** (`notes/walks/<date> walk.md`, Hunter's recorded job walk with the customer): read the whole
+  transcript, not only its summary, on every new job and every revision after a walk. Pull out every damaged
+  item or condition said out loud, including offhand ones repeated in passing ("the bottom plate is out", "that's
+  pretty messed up", "the studs are rusted", "it's getting wet forever"), and every fix discussed. Make a
+  checklist from it. Before rendering, each line on that list must be a priced line item, a question, or an
+  exclusion stated in the estimate. Never drop one silently. Something mentioned more than once is part of the
+  scope, not small talk. The summary at the top of the file is machine-written and leaves things out.
 - **ITEL report**: a lab analysis (Itel Laboratories) the carrier orders on a damaged material, usually flooring:
   it names the sample it tested (e.g. "Bedroom 2 carpet"), the like-kind-and-quality replacement it matched, and
   a unit price. It arrives by email from the adjuster or ITEL; Keystone saves it in the job's `files/ITEL/` with a
@@ -123,6 +135,19 @@ an adjuster (reason or measurement), not as reminders to yourself.
   no break), never just a patch. State in the line-item note which walls are counted and why.
 - **Flooring**: when flooring is replaced, replace all continuous flooring of that material on that level in
   the base scope, not as an option. Don't scope flooring at all when the photos/notes show it wasn't affected.
+- **Framing under a flood cut**: when the photos or walk show damaged framing (rusted or loose steel bottom
+  track, rusted stud ends, rotted wood bottom plate), price its repair in its own **Framing** trade, in the room
+  where it is:
+  - Steel: "R&R Metal studding, 3 5/8\" wide, 16\" OC, 20 gauge" (match the width, spacing and gauge in the
+    photos) for the cut length x the height of the stud damage, usually the 2' cut. This covers new track and
+    new stud sections. Add "Carpenter - General Framer - per hour" for splicing the new sections to the
+    existing studs under the board that stays: about 1 hour per 5 studs, 8 hours minimum for a wall run.
+  - Wood: R&R the bottom plate and sister or replace the damaged stud ends with the wood framing items on the
+    list, plus framer hours the same way.
+  - Customer wording: what is removed, what goes back, and the note "If more of the studs are rusted above
+    the cut than we can see now, we will show you and price it before continuing."
+  - In a wet area (wash bay, shower, mop sink) that keeps getting wet, rust and rot at the floor are expected.
+    Check the framing even when no one mentions it.
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
