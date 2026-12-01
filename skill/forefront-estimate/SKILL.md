@@ -1,6 +1,6 @@
 ---
 name: "forefront-estimate"
-description: "Forefront Building + Restoration's estimating workflow. Drafts reconstruction estimates from a DocuSketch .ESX sketch, job notes and site photos, priced from Forefront's own price book, and produces their Reconstruction Estimate, Reconstruction Agreement and Xactimate-format PDFs, then drafts the send-off email in Gmail. Also turns an existing Xactimate estimate PDF into the customer Reconstruction Estimate / Agreement. Use this whenever someone wants to write, price, scope, convert, revise, re-send or email a reconstruction / repair / water / fire / mold estimate or agreement, uploads an .ESX or DocuSketch export, an Xactimate PDF, or a zip of job photos, or mentions Forefront estimates, even if they don't say \"skill\"."
+description: "Forefront Building + Restoration's estimating workflow. Drafts reconstruction estimates from DocuSketch's floor plans (the measured floor-plan images or PDF), job notes and site photos, priced from Forefront's own price book, and produces their Reconstruction Estimate, Reconstruction Agreement and Xactimate-format PDFs, then drafts the send-off email in Gmail. Also turns an existing Xactimate estimate PDF into the customer Reconstruction Estimate / Agreement. Use this whenever someone wants to write, price, scope, convert, revise, re-send or email a reconstruction / repair / water / fire / mold estimate or agreement, uploads DocuSketch floor plans, an Xactimate PDF, or a zip of job photos, or mentions Forefront estimates, even if they don't say \"skill\"."
 ---
 
 # Forefront estimate
@@ -19,7 +19,7 @@ hub, the job folder's `estimate/` directory).
 
 ## Pick the path
 
-- **New job**: an ESX and/or notes and/or photos. Do steps 1–6.
+- **New job**: floor plans and/or notes and/or photos. Do steps 1–6.
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
   "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
@@ -33,17 +33,22 @@ hub, the job folder's `estimate/` directory).
 
 ## 1. Read the inputs
 
-- **DocuSketch .ESX**: `python scripts/read_esx.py job.ESX --json rooms.json`. It prints floor SF, wall SF
-  (minus doors and windows), floor and ceiling perimeter per room. DocuSketch exports every room at an 8' ceiling.
-  If the user gave real heights, pass `--height "Kitchen=10"` (repeatable) or `--default-height 9`. If not, carry
-  on at 8' and list it as an assumption, because walls change with height and floors don't.
-- **Encrypted ESX**: newer DocuSketch exports wrap the sketch in an encrypted `XACTDOC.ZIPXML`, and read_esx.py
-  says "no sketch found inside the ESX". Then take the measurements from the floor-plan images in the same
-  sketches zip (`measurements_<floor>.png` for room sizes, `image_wall_measurements_<floor>.png` for wall
-  lengths): rooms are length x width, floor perimeter is 2 x (L + W), walls are perimeter x height minus doors
-  and windows. Check the images are actually this property (room names and layout match the photos) before using
-  them; a mismatched image has come through before. Watch for rooms whose labelled rectangles overlap (an
-  L-shaped living/dining) and don't count the overlap twice.
+- **Measurements (iPhone scan, use first)**: when the job has a Keystone Scan file (`room-scan-<job>-<date>.json`,
+  usually in `sketch/`), run `python scripts/read_scan.py <file> --json rooms.json`. It prints each room's ceiling
+  height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter LF (doorways out: the baseboard
+  run) and ceiling perimeter LF, measured with the iPhone's LiDAR, plus the doors, windows and the fixtures it saw
+  (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
+  gives a different height, pass `--height "Kitchen=9"`. The matching `room-scan-....png` is the floor plan with
+  every wall's length: use it as the job's sketch page (`sketches`). Rooms that weren't scanned still come from the
+  DocuSketch floor plans below.
+- **Measurements (DocuSketch floor plans)**: DocuSketch's .ESX is encrypted and can't be read, so don't open or ask
+  for it. Take the measurements from the floor-plan images (`measurements_<floor>.png` for room sizes,
+  `image_wall_measurements_<floor>.png` for wall lengths) or DocuSketch's PDF: rooms are length x width, floor
+  perimeter is 2 x (L + W), walls are perimeter x height minus doors and windows. DocuSketch draws every room at an
+  8' ceiling: if the user gave real heights use them, otherwise carry on at 8' and list it as an assumption, because
+  walls change with height and floors don't. Check the images are actually this property (room names and layout
+  match the photos) before using them; a mismatched image has come through before. Watch for rooms whose
+  labelled rectangles overlap (an L-shaped living/dining) and don't count the overlap twice.
 - **Photos**: for a zip or several images, run `python scripts/photo_sheets.py photos.zip --out photos/` and view
   the contact sheets. Open single `photo_###.jpg` files only where you need detail. Note what the photos show
   that matters for scope: materials, damage extent, texture, trim profile, cabinets, flooring type.
@@ -144,7 +149,7 @@ Customer / Homeowner signature block — no Forefront representative signature l
 ## 4. Build the documents
 
 Write `estimate.json` in the format in `references/estimate_format.md`, including the Xactimate fields:
-`level` (e.g. "1st Floor"), `type_of_estimate` (Water / Fire / Mold), `price_list`, `sketches` (the DocuSketch
+`level` (e.g. "1st Floor"), `type_of_estimate` (Water / Fire / Mold), `price_list`, `sketches` (the Keystone Scan floor plan `room-scan-....png` when there is one, else the DocuSketch
 floor-plan image per floor, preferably `image_wall_measurements_<floor>.png`), and `rooms` whose names match the
 section names exactly. Then:
 
