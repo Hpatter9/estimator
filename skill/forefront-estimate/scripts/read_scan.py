@@ -32,6 +32,7 @@ class ScanRoom:
     openings: list[str] = field(default_factory=list)
     fixtures: list[str] = field(default_factory=list)
     walls_lf: list[float] = field(default_factory=list)
+    notes: str = ""
 
 
 def _ft_in(v: float) -> str:
@@ -68,6 +69,7 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             openings=[f"{o['kind']} {_ft_in(o.get('widthFt', 0))} x {_ft_in(o.get('heightFt', 0))}" for o in doors + windows + holes if "kind" in o],
             fixtures=[f"{x.get('kind', '?')} {_ft_in(x.get('widthFt', 0))} x {_ft_in(x.get('depthFt', 0))}" for x in r.get("objects", [])],
             walls_lf=[round(w.get("lengthFt", 0), 2) for w in walls],
+            notes=(r.get("notes") or "").strip(),
         ))
     # Two rooms with the same name get (1), (2), as the ESX reader did.
     counts: dict[str, int] = {}
@@ -104,6 +106,12 @@ def main(argv=None) -> int:
         extra = r.openings + [f"fixture: {f}" for f in r.fixtures]
         if extra:
             print(f"  {r.name}: " + "; ".join(extra))
+    # What Hunter said while scanning each room (damage, materials, what's being replaced): his walk notes for it.
+    said = [r for r in rooms if r.notes]
+    if said:
+        print("\nSaid while scanning:")
+        for r in said:
+            print(f"  {r.name}: {r.notes}")
     if args.json:
         args.json.write_text(json.dumps([asdict(r) for r in rooms], indent=2), encoding="utf-8")
         print(f"\nSaved {len(rooms)} rooms to {args.json}")

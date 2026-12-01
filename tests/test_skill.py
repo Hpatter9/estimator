@@ -198,3 +198,6 @@ def test_read_scan_turns_an_iphone_scan_into_room_numbers(tmp_path):
     # A height given by hand replaces the scanned one for every wall.
     assert bath["height_ft"] == 9 and bath["wall_sf"] == round(26 * 9 - 2.5 * 6.7, 2)
     assert any("bathtub" in f for f in bath["fixtures"])
+    # What was said while scanning a room comes through as its notes.
+    assert "Said while scanning:" in out and "Bedroom: Water damage on the north wall about two feet up." in out
+    assert bed["notes"].startswith("Water damage") and bath["notes"] == ""
