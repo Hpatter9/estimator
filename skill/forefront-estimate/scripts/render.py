@@ -101,6 +101,9 @@ class Job:
         self.tax_pct = float(data.get("tax_pct", 0) or 0)
         self.sections = data.get("sections", [])
         self.options = list(dict.fromkeys(s.get("option", "") for s in self.sections if s.get("option")))
+        # "units": true -> each option is a unit/area included in the total (one bid split by tenant),
+        # not an optional add-on; an empty base scope is dropped.
+        self.units = bool(data.get("units")) and bool(self.options)
         when = data.get("date")
         self.date = date.fromisoformat(when) if when else date.today()
 
@@ -130,6 +133,8 @@ class Job:
         scope_text = {s.get("option", ""): s for s in self.d.get("scopes", [])}
         out = []
         for option in ["", *self.options]:
+            if self.units and not option and not any(True for _ in self.items("")):
+                continue
             by_trade = defaultdict(list)
             for _, i in self.items(option):
                 by_trade[i.get("trade") or "Demolition & General Conditions"].append(i)
@@ -144,7 +149,8 @@ class Job:
             areas = st.get("areas") or ", ".join(dict.fromkeys(
                 s["name"] for s in self.sections if s.get("option", "") == option
                 and not any(w in s["name"].lower() for w in ("general conditions", "labor minimum"))))
-            out.append({"option": option, "title": "Base Scope" if not option else f"Optional — {option}",
+            title = (option or "General") if self.units else ("Base Scope" if not option else f"Optional — {option}")
+            out.append({"option": option, "title": title, "unit": self.units,
                         "total": r2(sum(t["total"] for t in trades)), "areas": areas,
                         "description": st.get("description", ""), "trades": trades})
         return out
@@ -305,7 +311,7 @@ def scope_flowables(scope: dict, has_options: bool, agreement: bool) -> list:
         if scope["areas"]:
             out.append(Paragraph(esc(scope["areas"].rstrip(".")) + ".", S("areas", textColor=colors.HexColor("#5a6672"),
                                                                          spaceBefore=4, spaceAfter=4)))
-        if scope["option"]:
+        if scope["option"] and not scope.get("unit"):
             word = "Total Agreement Amount" if agreement else "Total Job Price"
             out.append(Paragraph(esc(scope["description"] or f"Optional add-on. Priced separately. This section is "
                                      f"not included in the {word} unless accepted."), NOTE))
@@ -341,7 +347,12 @@ def render_estimate(job: Job, company: dict, path: Path):
         story += [callout(esc(d["intro"])), Spacer(1, 6)]
     combined = r2(sum(s["total"] for s in scopes))
     names = " and ".join(s["option"] for s in scopes[1:])
-    if has_options:
+    units = job.units
+    if units:
+        rows = [(s["title"], money(s["total"])) for s in scopes] + [("Total Job Price", money(combined))]
+        story += [Paragraph("Cost Summary", H2),
+                  money_table(rows, total_rows=[len(rows) - 1], plain_rows=range(len(rows) - 1))]
+    elif has_options:
         rows = [("Base Scope", money(scopes[0]["total"])), ("Total Job Price (Base Scope)", money(scopes[0]["total"]))]
         rows += [(f"Optional: {s['option']}", money(s["total"])) for s in scopes[1:]]
         rows.append((f"Total Job Price with Optional {names}", money(combined)))
@@ -356,7 +367,7 @@ def render_estimate(job: Job, company: dict, path: Path):
     billing = company.get("billing", [])
     pcts = [b["pct"] for b in billing]
     tail = [Paragraph("Job Total &amp; Billing", H2)]
-    if has_options:
+    if has_options and not units:
         head = ["", "Total"] + [f"{b['short']} ({b['pct']:g}%)" for b in billing]
         rows = [("Total Job Price (Base Scope)", scopes[0]["total"], True)]
         rows += [(f"Optional: {s['option']}, if accepted", s["total"], False) for s in scopes[1:]]
@@ -376,7 +387,7 @@ def render_estimate(job: Job, company: dict, path: Path):
         tail += [t, Paragraph(f"Payment for the Base Scope, and for the optional {esc(names.lower())} if accepted, is "
                               "Owner’s responsibility per the schedule above.", S("p", fontSize=7.5, textColor=MUTED, spaceBefore=6))]
     else:
-        total = scopes[0]["total"]
+        total = combined if units else scopes[0]["total"]
         rows = [("Total Job Price", money(total))] + [(f"{b['label']} ({b['pct']:g}%)", money(v))
                                                      for b, v in zip(billing, payments(total, pcts))]
         tail += [money_table(rows, total_rows=[0], plain_rows=range(1, len(rows))),
@@ -456,8 +467,12 @@ def render_agreement(job: Job, company: dict, path: Path):
         story += selection_flowables(sels, company)
 
     story += exclusions(company, "agreement", agreement=True)
-    rows = [("Scope of work" if not s["option"] else f"Optional: {s['option']}", money(s["total"])) for s in scopes]
-    total = scopes[0]["total"]
+    if job.units:
+        rows = [(s["title"], money(s["total"])) for s in scopes]
+        total = r2(sum(s["total"] for s in scopes))
+    else:
+        rows = [("Scope of work" if not s["option"] else f"Optional: {s['option']}", money(s["total"])) for s in scopes]
+        total = scopes[0]["total"]
     rows.append(("Total Agreement Amount", money(total)))
     pcts = [b["pct"] for b in company.get("billing", [])]
     bill = [(f"{b['label']} ({b['pct']:g}%)", money(v)) for b, v in zip(company.get("billing", []), payments(total, pcts))]
