@@ -148,6 +148,12 @@ an adjuster (reason or measurement), not as reminders to yourself.
     the cut than we can see now, we will show you and price it before continuing."
   - In a wet area (wash bay, shower, mop sink) that keeps getting wet, rust and rot at the floor are expected.
     Check the framing even when no one mentions it.
+- **FRP and other sheet wall finishes** (FRP, PVC wall panels, sheet surrounds): a cut through the lower wall
+  can't be patched watertight into the existing sheets. Replace the full sheet height (usually 8') on every wall
+  that was cut, and remove what's left of the old sheets above the cut.
+- **Whatever is mounted on a wall that's being replaced or re-paneled** has to come off and go back. Go through
+  the photos of each such wall and price every item: wall cabinets, dispensers, surface-mount boxes and conduit,
+  surface piping, shelving, hose reels, signage, and appliances pushed against it (washer, dryer).
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
