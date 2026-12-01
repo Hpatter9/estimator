@@ -46,7 +46,7 @@ RULE = colors.HexColor("#c9d2dc")
 SKY = colors.HexColor("#4a90c2")
 LIGHT = colors.HexColor("#d5dde6")
 
-TRADE_ORDER = ["Demolition & General Conditions", "Insulation", "Drywall", "Cabinetry & Vanities",
+TRADE_ORDER = ["Demolition & General Conditions", "Framing", "Insulation", "Drywall", "Tile & Waterproofing", "FRP Wall Panels", "Cabinetry & Vanities",
                "Plumbing / Shower", "Plumbing", "Electrical", "Flooring", "Finish Carpentry / Trim", "Appliances",
                "Painting", "Customer Selections"]
 
