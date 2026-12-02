@@ -116,6 +116,9 @@ an adjuster (reason or measurement), not as reminders to yourself.
   no break), never just a patch. State in the line-item note which walls are counted and why.
 - **Flooring**: when flooring is replaced, replace all continuous flooring of that material on that level in
   the base scope, not as an option. Don't scope flooring at all when the photos/notes show it wasn't affected.
+- **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
+  strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
+  relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
