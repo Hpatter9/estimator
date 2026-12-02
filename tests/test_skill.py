@@ -201,3 +201,45 @@ def test_read_scan_turns_an_iphone_scan_into_room_numbers(tmp_path):
     # Notes typed on a room in the app come through.
     assert "Room notes:" in out and "Bedroom: Water damage on the north wall about two feet up." in out
     assert bed["notes"].startswith("Water damage") and bath["notes"] == ""
+
+
+def test_price_book_tracks_rising_prices():
+    """Recent prices win over the all-time median, and an item not charged in a year is raised by the yearly trend."""
+    from datetime import date
+    from estimator.models import Estimate, LineItem, Section
+
+    class Lib:
+        def __init__(self, ests): self.ests = ests
+        def list(self): return [{"id": i} for i in range(len(self.ests))]
+        def get(self, i): return self.ests[i]
+        def count(self): return len(self.ests)
+
+    def est(d, items):
+        return Estimate(estimate_date=d, sections=[Section(name="Room", items=[LineItem(description=n, unit=u, unit_price=p, quantity=1) for n, u, p in items])])
+
+    ests = [
+        est(date(2024, 3, 1), [("Drywall - hung", "SF", 2.00), ("Paint walls", "SF", 1.00), ("Old trim", "LF", 5.00)]),
+        est(date(2024, 6, 1), [("Drywall - hung", "SF", 2.00), ("Paint walls", "SF", 1.00)]),
+        est(date(2025, 3, 1), [("Drywall - hung", "SF", 2.10), ("Paint walls", "SF", 1.05)]),
+        est(date(2026, 3, 1), [("Drywall - hung", "SF", 2.20), ("Paint walls", "SF", 1.10)]),
+        est(date(2026, 9, 1), [("Drywall - hung", "SF", 2.30), ("Paint walls", "SF", 1.10)]),
+    ]
+    rows, info = skill_build.price_book_rows(Lib(ests), today=date(2026, 12, 1))
+    by = {r["description"]: r for r in rows}
+    assert 4.0 < info["trend_pct_per_year"] < 6.0  # about 5% a year
+    assert info["as_of"] == "2026-09-01"
+    assert by["Drywall - hung"]["recent_price"] == 2.25  # Mar + Sep 2026
+    assert by["Drywall - hung"]["now_price"] == 2.25
+    assert by["Drywall - hung"]["median_price"] == 2.10
+    # Not charged since March 2024: the latest price raised by the yearly increase for ~2.75 years.
+    assert by["Old trim"]["recent_price"] == "" and by["Old trim"]["last_used"] == "2024-03-01"
+    assert 5.5 < by["Old trim"]["now_price"] < 5.9
+
+
+def test_price_lookup_warns_about_an_old_price_list():
+    import importlib.util
+    from datetime import date
+    spec = importlib.util.spec_from_file_location("pl", skill_build.SKILL / "scripts" / "price_lookup.py")
+    pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
+    assert "Oct 2026" in pl.stale_lists(["CODE8X_OCT26"], today=date(2026, 12, 5))
+    assert pl.stale_lists(["CODE8X_NOV26"], today=date(2026, 12, 5)) == ""

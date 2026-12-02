@@ -83,8 +83,10 @@ Read `references/scoping_guide.md` (quantity rules, items Forefront usually incl
 `python scripts/price_lookup.py <words> [--unit SF] [--list COBO8X_OCT26]`, then copy its description and unit
 exactly. It shows one price column per Xactimate price list loaded (CODE8X = Denver metro, COBO8X = Boulder County).
 Price from the list for the job's market whenever the item is on it (`price_source: "price_list"`), and set
-`price_list` in estimate.json to that list; use `median` from Forefront's history (`price_source: "price_book"`)
-only when the item isn't on the list. When two wordings exist for
+`price_list` in estimate.json to that list; use `now` from Forefront's history (`price_source: "price_book"`)
+only when the item isn't on the list (`now` is the last 12 months' price, or an older one raised by Forefront's own
+yearly increase; never the all-time `median`, which lags behind rising prices). If the lookup says the price list is
+out of date, say so in your summary to Hunter. When two wordings exist for
 the same work, pick the one on the list. Items with neither get a realistic price and
 `price_source: "estimated"`. The user needs to check those, so they are flagged in the PDF and the summary.
 `python scripts/price_lookup.py --components <words>` shows material / equipment / labor component costs, for

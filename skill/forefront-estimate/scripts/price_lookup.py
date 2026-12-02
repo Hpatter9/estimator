@@ -9,16 +9,19 @@
                                                      # (component_costs.csv + hand-entered component_costs_manual.csv)
 
 One price column per Xactimate price list in references/xactimate_prices.csv (CODE8X_OCT26 = Denver,
-COBO8X_OCT26 = Boulder, ...); `median` / `latest` / `used` come from Forefront's past estimates
-(references/price_book.csv). Prices are per unit, before O&P. Copy the description and unit exactly into
+COBO8X_OCT26 = Boulder, ...); `now` / `median` / `last used` / `used` come from Forefront's past estimates
+(references/price_book.csv): `now` is what to charge today (the last 12 months' prices, or an older price raised by
+Forefront's own yearly increase). Prices are per unit, before O&P. Copy the description and unit exactly into
 estimate.json and price it from the job's market list when the item is on it (price_source "price_list");
-otherwise use `median` (price_source "price_book").
+otherwise use `now` (price_source "price_book").
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
+from datetime import date
 from pathlib import Path
 
 REF = Path(__file__).resolve().parent.parent / "references"
@@ -91,17 +94,40 @@ def main(argv=None) -> int:
               "(Xactimate wording, e.g. 'R&R', 'Detach & reset', 'drywall - hung').")
         return 1
     head = "".join(f" {n[:12]:>12}" for n in names)
-    print(f"{'description':<62} {'unit':<4}{head} {'median':>9} {'latest':>9} {'used':>5}")
+    print(f"{'description':<62} {'unit':<4}{head} {'now':>9} {'median':>9} {'last used':>10} {'used':>5}")
     for _, key in hits[:a.limit]:
         b = book.get(key)
         name = (b or plist[key])["description"]
-        fmt = lambda r, k, w=9: f"{float(r[k]):>{w},.2f}" if r else f"{'-':>{w}}"
+        fmt = lambda r, k, w=9: f"{float(r[k]):>{w},.2f}" if r and r.get(k) not in (None, "") else f"{'-':>{w}}"
         cols = "".join(" " + fmt(lists[n].get(key), "price", 12) for n in names)
-        print(f"{name[:62]:<62} {key[1]:<4}{cols} {fmt(b, 'median_price')} {fmt(b, 'latest_price')} "
+        now = fmt(b, "now_price") if b and b.get("now_price") else fmt(b, "median_price")
+        print(f"{name[:62]:<62} {key[1]:<4}{cols} {now} {fmt(b, 'median_price')} {(b.get('last_used') or '-') if b else '-':>10} "
               f"{(b['times_used'] if b else '0'):>5}")
     if len(hits) > a.limit:
         print(f"... {len(hits) - a.limit} more; add words or --limit")
+    stale = stale_lists(names)
+    if stale:
+        print(f"\nNOTE: the Xactimate price list loaded is from {stale}. Prices have probably gone up since: tell Hunter "
+              "the new month's list should be loaded (export the PRICELIST estimate from Xactimate as a PDF; "
+              "Keystone loads it).")
     return 0
+
+
+MONTHS = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
+
+
+def stale_lists(names: list[str], today: date | None = None) -> str:
+    """The loaded price lists more than a month behind today ("CODE8X_OCT26" in December), as words; "" when current."""
+    today = today or date.today()
+    old = []
+    for n in names:
+        m = re.search(r"_([A-Z]{3})(\d{2})$", n)
+        if not m or m.group(1) not in MONTHS:
+            continue
+        behind = (today.year - (2000 + int(m.group(2)))) * 12 + today.month - MONTHS[m.group(1)]
+        if behind > 1:
+            old.append(f"{m.group(1).title()} 20{m.group(2)} ({n})")
+    return ", ".join(old)
 
 
 if __name__ == "__main__":
