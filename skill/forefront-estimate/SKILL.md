@@ -138,6 +138,34 @@ line items in each room (never electrician hours), and masking in the room it pr
 Item notes print on the Xactimate PDF under the line, the way Forefront's Xactimate notes do, so write them for
 an adjuster (reason or measurement), not as reminders to yourself.
 
+### Labor minimums (every job, Hunter's rule)
+
+Small jobs only pay properly when labor minimums are on them, so check every estimate for them before rendering,
+new jobs and revisions alike. Add one **only** to a category whose own labor falls short of its minimum; a
+category that reaches its minimum on its own gets none.
+
+1. Group the line items by Xactimate category (the CAT in `references/selectors.csv` or the Recap by Category:
+   Drywall, Electrical, Plumbing, Cabinetry, Finish Carpentry, Framing, Painting, Flooring...). An hourly
+   carpenter line counts under Finish Carpentry (or Framing for a framer), and backing/blocking under Framing.
+2. Work out each category's labor: price minus material. Use the labor hours x labor rate from the lookup when
+   the trade summary is loaded; otherwise take the material cost from `price_lookup.py --components` (the
+   device, board, lumber) and treat the rest of the price as labor. Detach & reset, reset and hourly lines are all
+   labor. Round to the cent and keep the numbers for the note.
+3. Find the minimum on the job's price list: `python scripts/price_lookup.py labor minimum --list <market>` gives
+   "<Category> - Labor Minimum" (Drywall, Electrical, Plumbing, Cabinetry, Finish Carpentry, Framing, Carpet,
+   Vinyl, Tile, Wood, HVAC, Finish Hardware...). Categories with no minimum on the list (painting, cleaning,
+   contents, demolition, doors) get none.
+4. Where the category's labor is under the minimum, add the list item in the room with that work, at
+   **minimum less the labor already in the category**, the way Xactimate applies it, quantity 1 EA,
+   `price_source: "price_list"`, and set `category` (e.g. "ELECTRICAL") and `group` so it prints with that trade.
+   Note the math for the adjuster: "Labor minimum $322.48 less $53.02 electrical labor in the line items above".
+   Its customer `trade` is the trade of the work it covers; no customer bullet of its own.
+5. When a category is close to its minimum (within about 10%) but over it, add none and say so in the report:
+   Xactimate will add it when Hunter enters the estimate if its labor split comes out under.
+
+On a converted Xactimate PDF the minimums are already Xactimate's: don't add more, but flag a small category that
+shows none.
+
 ### Forefront scoping rules (these override the general guide)
 
 - **Paint only the affected walls, per typical insurance rules — not every wall in the room.** A wall is
