@@ -55,8 +55,8 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
 - Final cleaning - construction - Residential (floor SF of the room).
 - Contents: protect/cover or move out and back.
 
-Labor minimums appear when a trade's work is very small; Xactimate adds them. Add one only if past estimates
-for similar small scopes did.
+Labor minimums: always check every Xactimate category and add one where the category's labor falls short (SKILL.md,
+"Labor minimums"). Never add one to a category whose own labor already reaches its minimum.
 
 ## Prices
 
