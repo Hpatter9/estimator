@@ -10,7 +10,8 @@ Turn a job into Forefront's documents:
 - **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
-- **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead, for the adjuster (step 6).
+- **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead (step 6). Any email
+  that includes photos carries them as a photo report, never as loose images.
 - **Xactimate entry sheet**: room, section, CAT / SEL / ACT / CALC per line, for when Hunter types the estimate into
   Xactimate himself (step 4).
 - **Send-off email**: a Gmail draft in Hunter's voice, with the right PDF attached and the job's log address bcc'd (step 6).
@@ -61,6 +62,11 @@ hub, the job folder's `estimate/` directory).
 - **Photos**: for a zip or several images, run `python scripts/photo_sheets.py photos.zip --out photos/` and view
   the contact sheets. Open single `photo_###.jpg` files only where you need detail. Note what the photos show
   that matters for scope: materials, damage extent, texture, trim profile, cabinets, flooring type.
+  **Look at the framing in every post-demo photo** where a wall is open: bottom track/plate, stud bottoms, sill
+  plates and corners. Rust on steel studs or track, track pulled loose or bent, studs no longer fastened to
+  the floor, and rotted, stained or delaminated wood plates are structural repairs that drywall line items don't
+  cover. Scope them (see "Framing" in the scoping rules). AI summaries of CompanyCam photos mention framing only
+  in passing ("a loose, bent piece of metal track lies on the floor"), so open the photos of open walls and look.
 - **CompanyCam**: a shared gallery link (`app.companycam.com/galleries/...`) opens without a login; a project link
   (`/projects/...`) needs the user signed in. The gallery is built by JavaScript, so a plain WebFetch only returns
   the page shell: open it in the browser (built-in browser or Chrome), click a thumbnail to get the lightbox,
@@ -70,6 +76,13 @@ hub, the job folder's `estimate/` directory).
   mirrors, tub surround. Prefer what they show over guesses from post-demo photos.
 - **Notes**: the estimator's notes say which rooms are affected and what's being done. They win over
   assumptions.
+- **Walk transcript** (`notes/walks/<date> walk.md`, Hunter's recorded job walk with the customer): read the whole
+  transcript, not only its summary, on every new job and every revision after a walk. Pull out every damaged
+  item or condition said out loud, including offhand ones repeated in passing ("the bottom plate is out", "that's
+  pretty messed up", "the studs are rusted", "it's getting wet forever"), and every fix discussed. Make a
+  checklist from it. Before rendering, each line on that list must be a priced line item, a question, or an
+  exclusion stated in the estimate. Never drop one silently. Something mentioned more than once is part of the
+  scope, not small talk. The summary at the top of the file is machine-written and leaves things out.
 - **ITEL report**: a lab analysis (Itel Laboratories) the carrier orders on a damaged material, usually flooring:
   it names the sample it tested (e.g. "Bedroom 2 carpet"), the like-kind-and-quality replacement it matched, and
   a unit price. It arrives by email from the adjuster or ITEL; Keystone saves it in the job's `files/ITEL/` with a
@@ -135,6 +148,32 @@ an adjuster (reason or measurement), not as reminders to yourself.
   no break), never just a patch. State in the line-item note which walls are counted and why.
 - **Flooring**: when flooring is replaced, replace all continuous flooring of that material on that level in
   the base scope, not as an option. Don't scope flooring at all when the photos/notes show it wasn't affected.
+- **Framing under a flood cut**: when the photos or walk show damaged framing (rusted or loose steel bottom
+  track, rusted stud ends, rotted wood bottom plate), price its repair in its own **Framing** trade, in the room
+  where it is:
+  - Steel: "R&R Metal studding, 3 5/8\" wide, 16\" OC, 20 gauge" (match the width, spacing and gauge in the
+    photos) for the cut length x the height of the stud damage, usually the 2' cut. This covers new track and
+    new stud sections. Add "Carpenter - General Framer - per hour" for splicing the new sections to the
+    existing studs under the board that stays: about 1 hour per 5 studs, 8 hours minimum for a wall run.
+  - Wood: R&R the bottom plate and sister or replace the damaged stud ends with the wood framing items on the
+    list, plus framer hours the same way.
+  - Customer wording: what is removed, what goes back, and the note "If more of the studs are rusted above
+    the cut than we can see now, we will show you and price it before continuing."
+  - In a wet area (wash bay, shower, mop sink) that keeps getting wet, rust and rot at the floor are expected.
+    Check the framing even when no one mentions it.
+- **FRP and other sheet wall finishes** (FRP, PVC wall panels, sheet surrounds): a cut through the lower wall
+  can't be patched watertight into the existing sheets. Replace the full sheet height (usually 8') on every wall
+  that was cut, and remove what's left of the old sheets above the cut.
+- **Whatever is mounted on a wall that's being replaced or re-paneled** has to come off and go back. Go through
+  the photos of each such wall and price every item: wall cabinets, dispensers, surface-mount boxes and conduit,
+  surface piping, shelving, hose reels, signage, and appliances pushed against it (washer, dryer).
+- **Toilets are reset, not replaced.** A toilet is porcelain and cleans up fine, even after a Cat 3 loss, so
+  don't count on insurance replacing it. Scope "Toilet - Detach & reset" when we pull it for the work, or
+  "Toilet - Reset" when mitigation already pulled it, with new angle stop and supply line as usual. Replace a
+  toilet only when it is cracked or broken, or when the estimator says to.
+- **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
+  strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
+  relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
@@ -343,10 +382,24 @@ end"). Standard homeowner body:
   a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
   adjusters. Homeowner cc only if Hunter says so.
 
-**Photo report** (adjuster send-offs): pick the 6–12 photos that justify the scope (damage, the extent of
-removal, before-loss finishes that set the replacement), write one plain line per photo for an adjuster
-("Ceiling drywall removed above the tub, approx. 4' x 6'"), put them in `picks.json` (format in the script's
-docstring) and run:
+**Selections come before the job moves forward.** Forefront requires the owner's material selections (carpet,
+tile, cabinets, any finish with an allowance) to be in before the Agreement and deposit request go out and
+before anything is scheduled. In any email after approval, the next step is the selections: give the allowance
+and the quantity to shop for, and say the agreement and scheduling follow once they are in. When a customer
+asks whether they have to pick first, the answer is yes; never offer to schedule part of the job (demo,
+drywall) ahead of the selections.
+
+**Photos always go out as a photo report.** Whenever an email includes photos — an adjuster send-off, a
+quote request to a subcontractor, a reply to a homeowner, anything — build a photo report PDF and attach
+that. Never attach loose image files, and say "photo report" in the body, not "photos attached". This holds
+even for two or three photos.
+
+**Photo report**: pick the photos that make the point of the email. For an adjuster that is the 6–12 that
+justify the scope (damage, the extent of removal, before-loss finishes that set the replacement); for a
+subcontractor it is the equipment or area to be priced, with every label and data plate that was
+photographed. Write one plain line per photo for the reader ("Ceiling drywall removed above the tub,
+approx. 4' x 6'"; "A/C coil data plate: model ..., serial ..."), put them in `picks.json` (format in the
+script's docstring) and run:
 
 ```
 python scripts/photo_report.py picks.json --photos photos/ --estimate estimate.json --out <outputs>
@@ -354,14 +407,26 @@ python scripts/photo_report.py picks.json --photos photos/ --estimate estimate.j
 
 It writes `<Last Name> - Photo Report.pdf` on the Xactimate letterhead with client, property and claim number,
 2 photos per page (`--per-page 4` for many photos). Add `"date_of_loss"` to picks.json when it's known.
+Without an estimate.json, put `customer`, `address` and the rest straight in picks.json; set `title` when
+the report is about one thing ("Photo Report - Furnace and Water Heater") and leave the claim number off a
+report that goes to a subcontractor.
+
+**Photos from CompanyCam** (CompanyCam connector): find the job with `search_projects`, list its photos
+with `list_project_photos`, and scan them with `view_photos` at `variant: "thumbnail"` (10 per call;
+photos usually have no descriptions, so they have to be looked at). Then call `view_photos` with
+`variant: "original"` on the picks: each image is saved to a local file whose path is in the result, and
+those files are what `picks.json` points at. Downloading the photo URLs directly does not work in a cloud
+session (`static.companycam.com` is blocked).
 
 **In the Forefront hub** (a `hub` / `mcp__hub__*` Gmail draft tool is available): pass the PDFs as file paths
 in `attachments` and the hub attaches them directly and BCCs the Homebase log address itself. Skip the base64
 steps below and the Chrome upload; they are only for claude.ai.
 
 **Attachments**: homeowner gets the Reconstruction Estimate only (not the Agreement unless asked); adjuster gets
-the Xactimate Estimate + photo report. The Gmail connector takes attachments as inline base64, which has to be
-typed into the tool call, so:
+the Xactimate Estimate + photo report. If the Gmail connector's `create_draft` describes file references,
+attach any file, whatever its size, by setting the attachment's `content` to
+`sha256:<sha256sum of the file>:<absolute path>` and skip the rest of this section. Otherwise the connector
+takes attachments as inline base64, which has to be typed into the tool call, so:
 1. Shrink first: render with a 300–400px logo, then `qpdf --recompress-flate --compression-level=9
    --object-streams=generate in.pdf small.pdf` (aim for under ~15 KB / 20k base64 chars).
 2. `base64 -w0 small.pdf > est.b64`, then `fold -w 2000 est.b64 | split -l 1 -d - chunk_` and `cat` the chunks.

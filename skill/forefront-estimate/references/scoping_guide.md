@@ -38,13 +38,20 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
   "Detach & Reset Light fixture" per fixture, smoke/CO detectors, fan covers.
 
 **Each affected room**, as applicable:
+- Framing: check the bottom track/plate and stud ends in every open wall (photos and walk transcript). Rusted or
+  loose steel track, rusted stud ends, or rotted wood plates get their own Framing line items (SKILL.md,
+  "Framing under a flood cut"). Drywall items don't include them.
 - Drywall: mask wall (per LF), mask per SF for drywall work, drywall (hung, taped, ready for texture), tape joint
   for new to existing (per LF), texture to match, PVA primer before texture on skim coat areas.
 - Painting: mask/prep for paint, mask the floor, seal/prime then paint repaired area (two coats on patches),
   paint the rest of the affected wall/ceiling one coat, paint baseboard.
 - Trim: detach & reset or replace baseboard/casing as the notes say; quarter round with flooring.
+- Carpet: carpet + pad (plus step charges on stairs). No separate tackless strip with new carpet; the carpet
+  line includes it. Tackless strip only when the strip was pulled and the existing carpet is relaid.
 - Plumbing near any cabinet/vanity/toilet that's disturbed: R&R angle stops and supply lines, P-trap, detach &
   reset or reinstall fixtures.
+- Toilets: detach & reset (or reset, if mitigation already pulled it), never replace by default, even after a
+  Cat 3 loss. Porcelain cleans up and insurance generally won't pay for a new one unless it is cracked or broken.
 - Final cleaning - construction - Residential (floor SF of the room).
 - Contents: protect/cover or move out and back.
 

@@ -179,7 +179,7 @@ Typical markup of customer documents over the Xactimate: **0.0%**.
 | Floor prep (scrape rubber back residue) | SF | $0.84 | 195x |
 | Remove Carpet | SF | $0.38 | 114x |
 | Clean and deodorize carpet | SF | $0.77 | 104x |
-| Tackless strip - per LF | LF | $0.84 | 98x |
+| Tackless strip - per LF (only when existing carpet is relaid; new carpet already includes it) | LF | $0.84 | 98x |
 | Carpet - High grade | SF | $5.98 | 86x |
 | Carpet - per specs from independent carpet analysis | SF | $4.07 | 77x |
 | R&R Carpet tile | SF | $4.93 | 76x |
