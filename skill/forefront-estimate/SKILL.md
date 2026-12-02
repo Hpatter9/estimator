@@ -123,6 +123,10 @@ an adjuster (reason or measurement), not as reminders to yourself.
   no break), never just a patch. State in the line-item note which walls are counted and why.
 - **Flooring**: when flooring is replaced, replace all continuous flooring of that material on that level in
   the base scope, not as an option. Don't scope flooring at all when the photos/notes show it wasn't affected.
+- **Toilets are reset, not replaced.** A toilet is porcelain and cleans up fine, even after a Cat 3 loss, so
+  don't count on insurance replacing it. Scope "Toilet - Detach & reset" when we pull it for the work, or
+  "Toilet - Reset" when mitigation already pulled it, with new angle stop and supply line as usual. Replace a
+  toilet only when it is cracked or broken, or when the estimator says to.
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
