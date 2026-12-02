@@ -170,6 +170,9 @@ an adjuster (reason or measurement), not as reminders to yourself.
   don't count on insurance replacing it. Scope "Toilet - Detach & reset" when we pull it for the work, or
   "Toilet - Reset" when mitigation already pulled it, with new angle stop and supply line as usual. Replace a
   toilet only when it is cracked or broken, or when the estimator says to.
+- **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
+  strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
+  relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
