@@ -107,7 +107,7 @@ Only scope the affected rooms; sketches often cover the whole house. Group items
 "General Conditions". When the notes call something optional or priced separately, give those sections an
 `option` name. When something important is unclear, scope the likely answer and add a question.
 
-Follow the General Conditions rules in the scoping guide: no supervision on small jobs, electrical as device
+Follow the General Conditions rules in the scoping guide: no supervision hours on residential jobs (any size), electrical as device
 line items in each room (never electrician hours), and masking in the room it protects, not General Conditions.
 
 Item notes print on the Xactimate PDF under the line, the way Forefront's Xactimate notes do, so write them for

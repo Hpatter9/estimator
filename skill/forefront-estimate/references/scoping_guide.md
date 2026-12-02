@@ -28,8 +28,9 @@ built from them. Write them in Xactimate wording, using items from the price boo
 
 **General Conditions** (its own section, not a room): haul debris (per pickup truck load), dust containment
 for sanding, delivery fees for materials that need acclimation (wood), HVAC service after construction dust.
-- Residential supervision/project management only on large jobs (multiple floors or a long schedule). A
-  one-unit or few-room job doesn't get it.
+- No supervision / project management hours on residential jobs, whatever their size: never add "Residential
+  Supervision / Project Management - per hour" (Hunter's rule). Supervision hours belong only on commercial jobs
+  (an HOA's common areas, a commercial building), and only when the schedule is long enough to need it.
 - Masking and protection are not General Conditions: put "Mask and prep for paint", floor masking and floor
   protection in the room they protect (windows, sliders, fireplace, cabinets in that room).
 - Electrical is never "Electrician - per hour". Write the work as line items in the room where it happens:
