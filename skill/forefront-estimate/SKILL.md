@@ -236,37 +236,36 @@ draft and create a new one rather than `update_draft` (updating the body strips 
 - Subject: `Your Reconstruction Estimate – <street address>` for homeowners; `<Insured last name> – <address> –
   Repair Estimate` with the claim number for adjusters.
 
-**Voice** (match Hunter's real emails, which read like this): "Hi <first name>," / "Hey <first name>,",
-short plain paragraphs, warm and unhurried, no bullet points, no corporate phrasing, closes with "Thanks
-(again)," and the signature. Standard homeowner body:
+**Voice** (match Hunter's real emails): "Hi <first name>," / "Hey <first name>,", plain and friendly, no bullet
+points, no corporate phrasing, closes with "Thanks," and the signature. **Keep it short (Hunter's call): about
+60-100 words for a homeowner, three short paragraphs at most.** Say each thing once. Don't walk through the
+scope trade by trade (the estimate does that), don't repeat the total, don't add filler ("I hope this finds you
+well", "please don't hesitate", "breaks the work down so you can see exactly...", "I'll move things forward on my
+end"). Standard homeowner body:
 
 > Hi <First>,
 >
-> Thank you for the opportunity to help with your home. Attached is the reconstruction estimate for <address>.
-> It breaks the work down by trade so you can see exactly what's included, and the total comes to $<total>.
+> Attached is the reconstruction estimate for <address>. The total is $<total>.
 >
-> <insurance paragraph — see variants>
+> <insurance line: see variants>
 >
-> Take a look when you get a chance and let me know if you have any questions or want to talk through
-> anything. If everything looks good, let me know and I'll move things forward on my end!
+> Let me know if you have any questions.
 >
-> Thanks again,
+> Thanks,
 
-**Variants** (recipient × insurance):
-- *Homeowner, insurance status unknown* (the default when nothing says): insurance paragraph = "Quick question -
-  are you running this through insurance? If so, send me the claim number and your adjuster's contact info and
-  I'll get my Xactimate estimate and photos over to them directly. That usually speeds things up. If you're
-  paying out of pocket, just let me know and we can go from here."
-- *Homeowner, insurance claim*: say the Xactimate version has gone / will go to the adjuster, that the adjuster's
-  approval is the next step, and that the deductible is due at signing. Mention that supplements can change the
-  number if the adjuster's scope differs.
-- *Homeowner, out of pocket*: no insurance talk; mention the 50/40/10 billing schedule and that signing the
-  Agreement gets them on the calendar; mention selections if the Agreement has allowances.
-- *Adjuster*: professional and brief. Insured name, loss address, claim number, price list used, a 2–3 line
-  summary of the scope logic (why the walls are included, texture to match, anything unusual) and a request to
-  review/approve or call. Never mention markup. Attach the Xactimate Estimate **and a photo report** (key photos
-  with a one-line description each); the Reconstruction Estimate is not for adjusters. Homeowner cc only if
-  Hunter says so.
+**Variants** (recipient × insurance), each one or two sentences:
+- *Homeowner, insurance status unknown* (the default when nothing says): "Are you running this through
+  insurance? If so, send me the claim number and your adjuster's info and I'll get my estimate and photos to them."
+- *Homeowner, insurance claim*: "I've sent the Xactimate version to your adjuster; once they approve it we can
+  get you scheduled. Your deductible is due at signing."
+- *Homeowner, out of pocket*: "If it looks good, signing the agreement gets you on the calendar." Add one line on
+  selections only if the Agreement has allowances.
+- *Optional items*: one sentence naming them and their prices, "not in the total unless you want to add them".
+- *Adjuster*: brief and professional, about 60-90 words. Claim number and loss address in the subject; in the
+  body one or two sentences on anything unusual in the scope (why the walls are included, texture to match) and
+  a request to review or call. No restating line items, never mention markup. Attach the Xactimate Estimate **and
+  a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
+  adjusters. Homeowner cc only if Hunter says so.
 
 **Photo report** (adjuster send-offs): pick the 6–12 photos that justify the scope (damage, the extent of
 removal, before-loss finishes that set the replacement), write one plain line per photo for an adjuster
