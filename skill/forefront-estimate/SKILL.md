@@ -166,6 +166,10 @@ an adjuster (reason or measurement), not as reminders to yourself.
 - **Whatever is mounted on a wall that's being replaced or re-paneled** has to come off and go back. Go through
   the photos of each such wall and price every item: wall cabinets, dispensers, surface-mount boxes and conduit,
   surface piping, shelving, hose reels, signage, and appliances pushed against it (washer, dryer).
+- **Toilets are reset, not replaced.** A toilet is porcelain and cleans up fine, even after a Cat 3 loss, so
+  don't count on insurance replacing it. Scope "Toilet - Detach & reset" when we pull it for the work, or
+  "Toilet - Reset" when mitigation already pulled it, with new angle stop and supply line as usual. Replace a
+  toilet only when it is cracked or broken, or when the estimator says to.
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and

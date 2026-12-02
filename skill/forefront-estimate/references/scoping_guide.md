@@ -48,6 +48,8 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
 - Trim: detach & reset or replace baseboard/casing as the notes say; quarter round with flooring.
 - Plumbing near any cabinet/vanity/toilet that's disturbed: R&R angle stops and supply lines, P-trap, detach &
   reset or reinstall fixtures.
+- Toilets: detach & reset (or reset, if mitigation already pulled it), never replace by default, even after a
+  Cat 3 loss. Porcelain cleans up and insurance generally won't pay for a new one unless it is cracked or broken.
 - Final cleaning - construction - Residential (floor SF of the room).
 - Contents: protect/cover or move out and back.
 
