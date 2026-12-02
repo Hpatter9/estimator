@@ -374,6 +374,13 @@ end"). Standard homeowner body:
   a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
   adjusters. Homeowner cc only if Hunter says so.
 
+**Selections come before the job moves forward.** Forefront requires the owner's material selections (carpet,
+tile, cabinets, any finish with an allowance) to be in before the Agreement and deposit request go out and
+before anything is scheduled. In any email after approval, the next step is the selections: give the allowance
+and the quantity to shop for, and say the agreement and scheduling follow once they are in. When a customer
+asks whether they have to pick first, the answer is yes; never offer to schedule part of the job (demo,
+drywall) ahead of the selections.
+
 **Photo report** (adjuster send-offs): pick the 6–12 photos that justify the scope (damage, the extent of
 removal, before-loss finishes that set the replacement), write one plain line per photo for an adjuster
 ("Ceiling drywall removed above the tub, approx. 4' x 6'"), put them in `picks.json` (format in the script's
