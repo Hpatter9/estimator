@@ -263,3 +263,27 @@ def test_trade_summary_and_one_list_per_market(tmp_path):
     pricelist.write_csv([{"description": "A", "unit": "SF", "price_list": "CODE8X_OCT26"}, {"description": "A", "unit": "SF", "price_list": "COBO8X_OCT26"}, {"description": "A", "unit": "SF", "price_list": "CODE8X_DEC26"}], f)
     assert pricelist.drop_older_lists(f, "CODE8X_DEC26") == 1
     assert [r["price_list"] for r in csv.DictReader(open(f))] == ["COBO8X_OCT26", "CODE8X_DEC26"]
+
+
+def test_entry_sheet(tmp_path):
+    """Codes come from selectors.csv; an item that isn't there prints "?" and is never guessed."""
+    sys.path.insert(0, str(SCRIPTS))
+    import entry_sheet
+    sel = entry_sheet.load_selectors()
+    assert entry_sheet.code_for("R&R Plumbing fixture supply line", sel) == ("PLM", "SUP", "&")
+    assert entry_sheet.code_for("Remove Vinyl plank flooring", sel) == ("FCV", "PLK", "-")
+    assert entry_sheet.code_for("Paint the surface area - one coat", sel) == ("PNT", "P", "+")
+    assert entry_sheet.code_for("Detach & Reset Bypass mirrored door set", sel) == ("DOR", "BPMIR", "R")
+    assert entry_sheet.code_for("Gold-plated widget", sel) == ("?", "?", "+")
+    room = {"name": "Bathroom", "floor_sf": 39.17, "wall_sf": 189.02, "floor_perimeter_lf": 23.34}
+    assert entry_sheet.calc_for({"quantity": 39.17, "unit": "SF"}, room) == "F"
+    assert entry_sheet.calc_for({"quantity": 228.19, "unit": "SF"}, room) == "WC"
+    assert entry_sheet.calc_for({"quantity": 25.67, "unit": "SF", "calc": "F-13.5"}, room) == "F-13.5"
+    assert entry_sheet.calc_for({"quantity": 30, "unit": "SF"}, room) == "30"
+    (tmp_path / "estimate.json").write_text(json.dumps({"customer": "Jane Doe", "address": "123 Main St", "rooms": [room],
+        "sections": [{"name": "Bathroom", "items": [
+            {"description": "Grout sealer", "quantity": 39.17, "unit": "SF", "unit_price": 2.63},
+            {"description": "Gold-plated widget", "quantity": 1, "unit": "EA", "unit_price": 5}]}]}))
+    out = run("entry_sheet.py", tmp_path / "estimate.json", "--out", tmp_path / "out")
+    assert (tmp_path / "out" / "Doe - Xactimate Entry Sheet.pdf").exists()
+    assert "2 lines, 1 without a code on file" in out and "? Gold-plated widget" in out

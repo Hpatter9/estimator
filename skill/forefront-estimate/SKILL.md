@@ -11,6 +11,8 @@ Turn a job into Forefront's documents:
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
 - **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead, for the adjuster (step 6).
+- **Xactimate entry sheet**: room, section, CAT / SEL / ACT / CALC per line, for when Hunter types the estimate into
+  Xactimate himself (step 4).
 - **Send-off email**: a Gmail draft in Hunter's voice, with the right PDF attached and the job's log address bcc'd (step 6).
 
 Everything runs with the scripts in `scripts/` (Python + reportlab, already in the sandbox). Work in a scratch
@@ -28,6 +30,11 @@ hub, the job folder's `estimate/` directory).
   estimator would want caught before the customer sees a price: an install with no matching removal (new carpet
   but no carpet removal), a quantity far off the room size (1 SF of membrane on a 250 SF floor), a labor minimum
   triggered by such a slip, or $0 open/bid items. Don't change the Xactimate; mention them in the report.
+- **The job already has a Forefront Xactimate for these rooms** (an earlier loss on the same unit, a first version
+  sent to another party): read it with `read_xactimate.py` and start from it. Keep its line items, quantities,
+  calcs and notes as Hunter wrote them, and change only what the new scope changes (lines to add, lines another
+  party is paying for, lines mitigation has since made unnecessary). Don't re-scope the room from photos to
+  smaller quantities: his numbers came from being on site. List what you changed in the report.
 - **Revise**: change the existing estimate.json and re-run step 4. Don't start over. If the user only needs one
   document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render all three.
 
@@ -138,6 +145,39 @@ an adjuster (reason or measurement), not as reminders to yourself.
   knockdown), but the customer wording and line notes say "texture to match existing" — don't promise
   "smooth" or a specific finish.
 - Basic masking goes in the room it protects, never in General Conditions.
+- **What mitigation already pulled is only reset.** When mitigation or abatement has already removed an item
+  and it is being put back, scope the reset / install / replace-only line, not detach & reset or R&R: a sink,
+  disposal, dishwasher, range or refrigerator sitting in the living room is "Reset"; a countertop stored on site
+  is a reset; doors already off their track are "Reset"; flooring, vapor barrier, tile and a medicine cabinet that
+  are already gone are replace-only. Use detach & reset or R&R only for what is still in place when Forefront
+  starts (angle stops and supply lines on the wall, baseboard still on, a shower valve trim in a wall being tiled).
+  Check the latest photos item by item before choosing.
+- **Flooring replacement carries the whole room's trim and cleaning**: baseboard detach & reset and paint
+  baseboard on the full floor perimeter (new baseboard only where it was cut out or damaged), a detach & reset
+  for each baseboard heat cover, and final cleaning in every room worked in.
+- **Tile floors**: the tile quantity is the open floor, not the room's F: take out the tub or shower pan
+  footprint (a standard tub is about 13.5 SF). No backer board under floor tile that sets directly on a slab.
+- **Prep for wall tile stays with the tile**: the "Drywall patch / small repair" skim patches that give tile a
+  flat wall are part of the tile scope, even on a job where someone else pays for drywall.
+- **Use the specific item** when Xactimate has one: mirrored closet sliders are "Bypass mirrored door set",
+  not the plain bypass door.
+- **Carrier-facing line notes** give the reason or the measurement in Hunter's usual wording. No loss labels
+  ("first loss"), no commentary about what another party is paying, unless Hunter asks for it. One scope by room
+  unless he asks for it split.
+
+### Condos and HOA jobs
+
+Condo jobs split between the association (and its carrier) and the unit owner (and theirs), and every
+association's rules differ. Ask Hunter what the HOA covers on this job; don't assume. What is known so far:
+- The first association worked this way: inside a unit the HOA covers drywall and baseboard replacement only.
+  Texture, paint, flooring, tile, cabinets and plumbing are the unit owner's. Confirm it per association.
+- When one unit gets both an HOA document and an owner document, no line may be on both. Build the owner scope
+  as "everything in the full repair that the HOA document does not carry", and check the HOA carrier's approved
+  estimate line by line: what it already paid (it has included final cleaning and heat cover resets) comes off
+  the owner's.
+- Customer is the management company for HOA documents and the unit owner for theirs. Name multi-party files by
+  property and unit ("<Property> - Unit <number> - ...") so the parties' copies can be told apart.
+- More rules get added here as jobs teach them.
 
 ## 3. Write the customer wording
 
@@ -206,6 +246,39 @@ user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15
   Summary for Dwelling or Recap of Taxes pages.
 
 After rendering, look at a few pages (`pdftoppm -r 60 -png`) to confirm nothing landed in the wrong group.
+
+### Xactimate entry sheet (when Hunter builds the Xactimate himself, or an adjuster asks for an ESX)
+
+Only Xactimate can write an ESX, so an adjuster's request for one means Hunter types the estimate into Xactimate.
+Give him the sheet to type from:
+
+```
+python scripts/entry_sheet.py estimate.json --out /mnt/user-data/outputs
+```
+
+It writes `<Last Name> - Xactimate Entry Sheet.pdf`: each room, the same italic section headings as the Xactimate
+PDF, and for every line its number, CAT, SEL, ACT and CALC, with the description alongside to confirm the code.
+Keep it that simple; no prices, notes or extra columns. Codes come from `references/selectors.csv`, taken from
+Forefront's own rough drafts. A line with no code on file prints a shaded "?": never fill in a selector from
+memory. Set an item's `calc` in estimate.json when the quantity is a formula Hunter should type (`F-13.5`,
+`PF/2`, `(8*6)*2`); sketch variables (F, W, WC, PF) are filled in when the quantity equals the room's.
+When Hunter sends back the rough draft of what he built (the Xactimate print with CAT / SEL / ACT columns), add
+any new items to `selectors.csv`, and compare his final against yours: what he added or changed is a scoping rule
+to learn.
+
+### When the carrier already has an estimate
+
+Before building or sending anything to an adjuster, read the whole email thread and look for the carrier's own
+estimate (often a PDF attached to the adjuster's reply) and the claim number. When there is one:
+- Read it with `read_xactimate.py`. Use its claim number, date of loss and price list, and its room names when
+  Hunter will be supplementing it.
+- Compare line by line. Most of the scope is usually there under different items (laminate where we wrote vinyl
+  plank, a fiberglass unit where there was a tile surround, reset where we wrote replace). Report three lists:
+  already covered, covered differently (say which is right and why, from the photos), and missing.
+- Adjusters ask for supplemental items in **bold**: only the missing and changed lines are supplements.
+- The fastest ESX is the adjuster's own: ask for it, so Hunter imports it and types only the supplements.
+- Check the thread again right before drafting a reply. Hunter may have sent the last draft and the adjuster
+  may have answered since.
 
 ### File names
 
