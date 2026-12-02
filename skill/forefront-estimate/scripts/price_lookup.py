@@ -11,7 +11,8 @@
 One price column per Xactimate price list in references/xactimate_prices.csv (CODE8X_OCT26 = Denver,
 COBO8X_OCT26 = Boulder, ...); `now` / `median` / `last used` / `used` come from Forefront's past estimates
 (references/price_book.csv): `now` is what to charge today (the last 12 months' prices, or an older price raised by
-Forefront's own yearly increase). Prices are per unit, before O&P. Copy the description and unit exactly into
+Forefront's own yearly increase). `labor hr` / `material` (when the trade summary is loaded) split Xactimate's price
+per unit into labor hours and material cost. Prices are per unit, before O&P. Copy the description and unit exactly into
 estimate.json and price it from the job's market list when the item is on it (price_source "price_list");
 otherwise use `now` (price_source "price_book").
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import re
 import sys
 from datetime import date
@@ -26,9 +28,13 @@ from pathlib import Path
 
 REF = Path(__file__).resolve().parent.parent / "references"
 BOOK = REF / "price_book.csv"
-LIST = REF / "xactimate_prices.csv"
-COMPONENTS = REF / "component_costs.csv"
+# Xactimate's price files are loaded on Hunter's PC (import-pricelist) and kept off GitHub; FOREFRONT_PRICE_DIR points
+# somewhere else (the tests' sample prices).
+PRICES = Path(os.environ["FOREFRONT_PRICE_DIR"]) if os.environ.get("FOREFRONT_PRICE_DIR") else REF
+LIST = PRICES / "xactimate_prices.csv"
+COMPONENTS = PRICES / "component_costs.csv"
 MANUAL_COMPONENTS = REF / "component_costs_manual.csv"   # costs entered by hand; import-pricelist never touches it
+TRADE = PRICES / "trade_summary.csv"   # Xactimate's trade summary: labor hours and material per unit, per item
 
 
 def _read(path: Path) -> list[dict]:
@@ -93,16 +99,23 @@ def main(argv=None) -> int:
         print(f"No items match {' '.join(a.words)!r}. Try fewer or different words "
               "(Xactimate wording, e.g. 'R&R', 'Detach & reset', 'drywall - hung').")
         return 1
+    trade = {}
+    for r in _read(TRADE):
+        if not a.plist or r.get("price_list") == a.plist:
+            trade.setdefault((r["description"].lower(), r["unit"].upper()), r)
     head = "".join(f" {n[:12]:>12}" for n in names)
-    print(f"{'description':<62} {'unit':<4}{head} {'now':>9} {'median':>9} {'last used':>10} {'used':>5}")
+    extra = f" {'labor hr':>8} {'material':>9}" if trade else ""
+    print(f"{'description':<62} {'unit':<4}{head} {'now':>9} {'median':>9} {'last used':>10} {'used':>5}{extra}")
     for _, key in hits[:a.limit]:
         b = book.get(key)
         name = (b or plist[key])["description"]
         fmt = lambda r, k, w=9: f"{float(r[k]):>{w},.2f}" if r and r.get(k) not in (None, "") else f"{'-':>{w}}"
         cols = "".join(" " + fmt(lists[n].get(key), "price", 12) for n in names)
         now = fmt(b, "now_price") if b and b.get("now_price") else fmt(b, "median_price")
+        t = trade.get(key)
+        tr = (f" {float(t['hours_per_unit']):>8.3f} {float(t['material_per_unit']):>9,.2f}" if t else f" {'-':>8} {'-':>9}") if trade else ""
         print(f"{name[:62]:<62} {key[1]:<4}{cols} {now} {fmt(b, 'median_price')} {(b.get('last_used') or '-') if b else '-':>10} "
-              f"{(b['times_used'] if b else '0'):>5}")
+              f"{(b['times_used'] if b else '0'):>5}{tr}")
     if len(hits) > a.limit:
         print(f"... {len(hits) - a.limit} more; add words or --limit")
     stale = stale_lists(names)

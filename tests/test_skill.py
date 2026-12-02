@@ -1,8 +1,10 @@
 """The Claude skill's scripts: generated readers stay in sync, and the standalone scripts work."""
 import json
+import os
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 from PIL import Image
 
@@ -12,9 +14,13 @@ from tests.test_formats import make_esx, make_xactimate_pdf
 SCRIPTS = skill_build.SKILL / "scripts"
 
 
+SAMPLE_PRICES = Path(__file__).parent / "fixtures" / "prices"   # made-up Xactimate prices (the real ones stay off GitHub)
+
+
 def run(script, *args, cwd=None):
+    env = {**os.environ, "FOREFRONT_PRICE_DIR": str(SAMPLE_PRICES)}
     return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], capture_output=True, text=True,
-                          cwd=cwd, check=True).stdout
+                          cwd=cwd, check=True, env=env).stdout
 
 
 def test_generated_readers_are_up_to_date():
@@ -243,3 +249,17 @@ def test_price_lookup_warns_about_an_old_price_list():
     pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
     assert "Oct 2026" in pl.stale_lists(["CODE8X_OCT26"], today=date(2026, 12, 5))
     assert pl.stale_lists(["CODE8X_NOV26"], today=date(2026, 12, 5)) == ""
+
+
+def test_trade_summary_and_one_list_per_market(tmp_path):
+    """A Trade Summary turns into labor hours and material per unit; loading December drops October's list."""
+    import csv
+    from estimator import pricelist
+    text = "APP APPLIANCES\nUNITS HOURS MATERIAL COST MATERIAL TAX MATERIAL TOTAL\nAPP CTRS Cooktop - Detach & reset\n100.000 EA 157.74 $0.00 $0.00 $0.00\nAppliances 100.000 EA\nCAB AG Cabinetry - appliance garage\n111.000 EA 91.86 $16,342.53 $0.00 $16,342.53\nCabinets 111.000 EA\n"
+    rows = pricelist.parse_trade_summary(text)
+    assert rows[0] == {"code": "APP CTRS", "description": "Cooktop - Detach & reset", "unit": "EA", "hours_per_unit": 1.5774, "material_per_unit": 0.0}
+    assert rows[1]["material_per_unit"] == 147.23
+    f = tmp_path / "xactimate_prices.csv"
+    pricelist.write_csv([{"description": "A", "unit": "SF", "price_list": "CODE8X_OCT26"}, {"description": "A", "unit": "SF", "price_list": "COBO8X_OCT26"}, {"description": "A", "unit": "SF", "price_list": "CODE8X_DEC26"}], f)
+    assert pricelist.drop_older_lists(f, "CODE8X_DEC26") == 1
+    assert [r["price_list"] for r in csv.DictReader(open(f))] == ["COBO8X_OCT26", "CODE8X_DEC26"]

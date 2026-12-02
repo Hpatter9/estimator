@@ -90,7 +90,10 @@ out of date, say so in your summary to Hunter. When two wordings exist for
 the same work, pick the one on the list. Items with neither get a realistic price and
 `price_source: "estimated"`. The user needs to check those, so they are flagged in the PDF and the summary.
 `python scripts/price_lookup.py --components <words>` shows material / equipment / labor component costs, for
-pricing a bid item or explaining a price.
+pricing a bid item or explaining a price. When Xactimate's trade summary is loaded, the lookup also shows each list
+item's labor hours and material cost per unit: use them to build a price for work that isn't on the list (labor hours
+x the matching labor rate from `--components`, plus material), to sanity-check a quantity of labor, and to explain
+to an adjuster what a line covers.
 
 **ITEL pricing.** When an ITEL report covers a material, that material's replacement line in the rooms the report
 covers follows the report, not the price list:

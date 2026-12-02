@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     ip = sub.add_parser("import-pricelist", help="load this month's Xactimate rate-sheet PDF(s) into the skill")
     ip.add_argument("items_pdf", type=Path, help="rate sheet with every line item (REMOVE / REPLACE columns)")
     ip.add_argument("--components", type=Path, help="rate sheet of material / equipment / labor components")
+    ip.add_argument("--trade-summary", type=Path, help="Trade Summary PDF of the same rate sheet (labor hours and material per item)")
     sub.add_parser("markup", help="show how much you marked up past customer documents over the Xactimate")
     pr = sub.add_parser("prices", help="show your price book")
     pr.add_argument("--search", default="")
@@ -90,9 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "import-pricelist":
         from .pricelist import import_pricelist
         from .skill_build import SKILL
-        info = import_pricelist(args.items_pdf, args.components, SKILL / "references")
+        info = import_pricelist(args.items_pdf, args.components, SKILL / "references", args.trade_summary)
         print(f"{info['price_list']}: {info['list_items']} line items -> {info['rows']} price rows"
-              + (f", {info['components']} components" if "components" in info else ""))
+              + (f", {info['components']} components" if "components" in info else "")
+              + (f", {info['trade_summary']} trade-summary items" if "trade_summary" in info else "")
+              + (f"; the market's older list removed ({info['older_rows_removed']} rows)" if info.get("older_rows_removed") else ""))
         print("Now run build-skill and upload the new skill file.")
         return 0
     lib = Library(args.db)
