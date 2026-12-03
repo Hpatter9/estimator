@@ -257,6 +257,21 @@ tile, doors, cabinets), add a `selections` entry per finish as an allowance: the
 `references/component_costs_manual.csv`), the quantity with waste, the allowance total, the pre-loss finish,
 "Brand / product / color: To be selected by Owner", what happens over allowance, and `"viewed": "To be selected"`.
 
+**Selection allowance pricing (always, whenever Hunter asks what the owner can spend).** The allowance is not
+the raw component cost. Work it out per unit like this:
+1. Material component cost from `price_lookup.py --components` for the item on the estimate.
+2. Full material price = component x (1 + the estimate's material sales tax) x (1 + O&P). With 9.15% tax and
+   10/10 O&P that is component x 1.3098. This is what the estimate actually bills for the material.
+3. Allowance = full material price x 0.70, so Forefront keeps a 30% profit margin on it (margin on the selling
+   price, not a 30% markup on cost).
+Example: laminate component $2.51/SF -> full $3.29/SF -> allowance $2.30/SF. Round to the cent, multiply by the
+estimate's quantity for the total, and show both the full price and the allowance when reporting to Hunter. Give
+the owner only the allowance. Use the tax rate on the estimate (0 when it carries none) and say which price
+list the component costs came from when it isn't the estimate's.
+The owner's selections are every finish the estimate replaces new (flooring, tile, cabinets, vanity, medicine
+cabinet, bath accessories, plus grout and paint colors). Items being reset (countertops, sinks, faucets,
+appliances, toilets, doors) are not selections; neither is anything another party is paying for.
+
 Signature blocks: the Reconstruction Agreement and any Material Selection Approval sheet carry only the
 Customer / Homeowner signature block — no Forefront representative signature line.
 
