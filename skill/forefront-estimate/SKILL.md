@@ -303,6 +303,35 @@ Hunter exactly which file to drag on.
 
 Report the draft in one line (recipient, bcc, subject, what's attached, what still needs attaching).
 
+## 7. Production handoff note (Homebase, for Shannon)
+
+Whenever an Agreement is put together or revised for a job going ahead, post a short handoff note to the
+job's Homebase feed for Shannon Hoag and her Claude, who run production from it. Do it every time, without
+being asked. Post a fresh note when the scope or selections change later, saying what changed.
+
+- **How**: `POST https://homebase.forefrontteam.com/api/v1/projects/<job uuid>/notes` with headers
+  `X-Acting-User: Hunter Patterson`, `Idempotency-Key: note-<job#>-handoff-<date>`, `Content-Type:
+  application/json`, and body `{"body": "...", "prefix": "🧮 Estimating hub", "mentions": ["Shannon Hoag"]}`.
+  The proxy supplies the key. Find the job uuid with `GET /api/v1/projects?q=<job#>`. Post the Agreement to
+  the job's Documents first (`POST /projects/<uuid>/documents`, `kind=contract`, a `version` per revision) so
+  the note can point to it.
+- **What goes in it**: only what a production lead couldn't guess from the line items. Plain text with short
+  ALL-CAPS headings and dashes, written to be read by Shannon and parsed by her Claude:
+  - **Price / paperwork**: which document is the contract, with its version, total and deposit. If an
+    insurance estimate differs from what the homeowner signed, which one we're working to and "invoice only the
+    work actually done". Who the owner is, who made the selections, and anything about the customer that
+    shapes decisions (selling the house, tight budget).
+  - **Unusual scope**: anything that departs from a plain remove-and-replace. For example: re-using materials
+    (lifting flooring from one room to patch another, the owner's spare boxes and where they are), items reset
+    rather than replaced (toilets), door swing changes, homeowner-requested items that aren't in the insurance
+    estimate, and rooms that are deliberately left alone.
+  - **Selections**: every finish with brand, product, color, model/SKU, quantity and where it's from, plus the
+    hardware finish.
+  - **Check before ordering**: anything still to be measured or confirmed on site (drain location, vanity-top
+    drilling, base footprint), with what to order for each answer.
+  - **Allowances**: which items are expected to run over and go on a change order.
+- Report the note in one line (job, who was mentioned, the headings).
+
 ## Company details
 
 `assets/company.json` holds Forefront's name, address, billing schedule, exclusions, waivers, agreement
