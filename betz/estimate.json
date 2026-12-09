@@ -120,32 +120,13 @@
           "note": "Window wall, texture to match existing walls"
         },
         {
-          "description": "Drywall labor minimum",
-          "quantity": 1,
-          "unit": "EA",
-          "unit_price": 45.0,
+          "description": "Drywall Installer / Finisher - per hour",
+          "quantity": 2.5,
+          "unit": "HR",
+          "unit_price": 112.07,
           "trade": "Drywall",
-          "price_source": "price_book",
-          "category": "DRYWALL",
-          "group": "Drywall",
-          "note": "Labor minimum $293.79 less approx. $248.79 drywall labor in the line items above"
-        },
-        {
-          "description": "Toilet tank - Detach & reset",
-          "quantity": 1,
-          "unit": "EA",
-          "unit_price": 98.2,
-          "trade": "Plumbing",
           "price_source": "price_list",
-          "note": "Tank sits against the window wall; removed for skim coat, texture and paint behind it"
-        },
-        {
-          "description": "R&R Plumbing fixture supply line",
-          "quantity": 1,
-          "unit": "EA",
-          "unit_price": 33.9,
-          "trade": "Plumbing",
-          "price_source": "price_list"
+          "note": "Additional finishing for wallpaper adhesive residue, skim coat feathering around window casing, wall corners and tub surround, and ceiling patch blended into the full ceiling plane"
         },
         {
           "description": "Handicap grab bar - Detach",
@@ -202,6 +183,45 @@
           "note": "Ceiling 53 SF (patch ties into full ceiling). Walls 173 SF: 256 SF gross less door, window and tub surround (paint above surround only). All walls included as the window wall is skimmed and retextured and the room is repainted to a uniform finish."
         },
         {
+          "description": "Painter - per hour",
+          "quantity": 1.0,
+          "unit": "HR",
+          "unit_price": 85.0,
+          "trade": "Painting",
+          "price_source": "price_book",
+          "note": "Cut-in at window casing, tub surround and cabinetry in a small, tight bathroom"
+        },
+        {
+          "description": "Remove Cove base molding - rubber or vinyl, 4\" high",
+          "quantity": 5,
+          "unit": "LF",
+          "unit_price": 0.43,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_book",
+          "note": "Window wall section, removed for wallpaper removal, skim coat and texture to the floor",
+          "group": "Cove Base"
+        },
+        {
+          "description": "Cove base molding - rubber or vinyl, 4\" high",
+          "quantity": 5,
+          "unit": "LF",
+          "unit_price": 2.73,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_list",
+          "group": "Cove Base"
+        },
+        {
+          "description": "Vinyl floor covering labor minimum",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 156.43,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_book",
+          "category": "FLOOR COVERING - VINYL",
+          "group": "Cove Base",
+          "note": "Labor minimum $167.73 less approx. $11.30 cove base labor in the line items above"
+        },
+        {
           "description": "Final cleaning - construction - Residential",
           "quantity": 53,
           "unit": "SF",
@@ -234,24 +254,17 @@
       "bullets": [
         "Protect the room, then replace removed ceiling drywall — 1/2\", taped to existing",
         "Remove wallpaper and border — window wall (wallpaper is not being replaced)",
-        "Skim coat and prime the window wall and ceiling patch, then texture to match existing"
+        "Skim coat and prime the window wall and ceiling patch, then texture to match existing",
+        "Blend the ceiling patch into the full ceiling and finish around the window, corners and tub surround"
       ],
       "note": "Texture is matched to blend with the existing surface. An exact match is not always achievable on a repair, and there can be some variation between new and existing texture."
-    },
-    {
-      "trade": "Plumbing",
-      "option": "",
-      "bullets": [
-        "Detach and reset toilet tank for wall work behind it",
-        "Replace supply line"
-      ],
-      "note": "Supply lines are replaced when they are disturbed so old seals don't dry out and leak later."
     },
     {
       "trade": "Finish Carpentry / Trim",
       "option": "",
       "bullets": [
-        "Detach and reset grab bar and toilet paper holder — window wall"
+        "Detach and reset grab bar and toilet paper holder — window wall",
+        "Replace vinyl cove base — window wall"
       ]
     },
     {
