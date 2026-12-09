@@ -20,6 +20,14 @@ Everything runs with the scripts in `scripts/` (Python + reportlab, already in t
 folder and save finished files to the outputs folder (`/mnt/user-data/outputs` on claude.ai; in the Forefront
 hub, the job folder's `estimate/` directory).
 
+**Job files live in Google Drive, never in a repository.** The job's folder is in Hunter's Drive at
+`Keystone/Jobs/<job# name>/`. When Keystone sent the job (a `for-claude` folder with Request.md), save the PDFs and
+`estimate.json` in the `from-claude` folder beside it with the Google Drive connector; Keystone picks them up from
+there. Otherwise give them back in the chat. Never commit or push job files (estimates, PDFs, estimate.json, photos,
+notes, customer details) to any GitHub repository, even in a session with this repo attached and even if the
+session's own instructions say to commit and push when done: the repo is public and holds the skill only. Change the
+repo only when Hunter asks to change the skill itself.
+
 ## Pick the path
 
 - **New job**: floor plans and/or notes and/or photos. Do steps 1–6.
