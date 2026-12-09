@@ -22,7 +22,7 @@ hub, the job folder's `estimate/` directory).
 
 ## Pick the path
 
-- **New job**: floor plans and/or notes and/or photos. Do steps 1–6.
+- **New job**: floor plans and/or notes and/or photos. Do step 0 first (scope and questions), then steps 1–6.
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
   "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
@@ -35,9 +35,37 @@ hub, the job folder's `estimate/` directory).
   sent to another party): read it with `read_xactimate.py` and start from it. Keep its line items, quantities,
   calcs and notes as Hunter wrote them, and change only what the new scope changes (lines to add, lines another
   party is paying for, lines mitigation has since made unnecessary). Don't re-scope the room from photos to
-  smaller quantities: his numbers came from being on site. List what you changed in the report.
-- **Revise**: change the existing estimate.json and re-run step 4. Don't start over. If the user only needs one
+  smaller quantities: his numbers came from being on site. Step 0 applies here too: settle what this loss
+  changes before writing estimate.json. List what you changed in the report.
+- **Revise**: change the existing estimate.json and re-run step 4. Don't start over. When a requested change
+  leaves something open (which rooms, what stays, what mitigation removed), ask before re-rendering. If the user only needs one
   document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render all three.
+
+## 0. Settle the scope before building anything
+
+Pricing, writing estimate.json, rendering and uploading are the expensive part, and every wrong guess means
+doing them again. So gather first, ask everything at once, and build once.
+
+1. **Gather.** Do step 1 (read the inputs): photos, notes, walk transcript, measurements, earlier estimates on
+   the unit, the email thread. Don't run price lookups, write estimate.json or render anything yet.
+2. **Write the scope.** In your reply, give a short room-by-room list of what you plan to scope, where each
+   room's measurements come from (scan, DocuSketch, earlier Xactimate, a sister unit, sized from photos), and
+   the assumptions behind it.
+3. **Ask every question that would change a line item or a quantity, in one message.** Use AskUserQuestion when
+   it's available. Put the ones that move the price most first. Check these on every job:
+   - Who pays: insurance (claim number, adjuster), an HOA (and what it covers), or the owner out of pocket.
+   - Which rooms are affected, and which nearby rooms aren't.
+   - Replace or clean/relay (carpet, pad), patch or replace (drywall, ceilings).
+   - What mitigation already removed and what is still in place: flooring, pad, tack strip, underlayment,
+     baseboard, insulation, drywall, appliances, fixtures. This decides replace-only vs R&R vs reset.
+   - Whether what's under the damaged finish is sound (subfloor, underlayment, framing).
+   - Assemblies a photo can't show: drywall layers on a ceiling, fire-rated board, insulation in a wall.
+   - Finishes to match: brand, product and color, and whether it is still sold. Check the market before
+     scoping a match on a discontinued product.
+   - Any room sized from photos or a sister unit rather than measured.
+4. **Wait for the answers.** Build only once they're in, or once the estimator says to go ahead on your
+   assumptions. Small open points become stated assumptions in the report, not reasons to wait.
+5. **Then build once** (steps 2–6). After that, changes are revisions to estimate.json, not a rebuild.
 
 ## 1. Read the inputs
 
