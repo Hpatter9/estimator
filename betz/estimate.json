@@ -1,0 +1,268 @@
+{
+  "customer": "Kenneth Betz",
+  "address": "725 Marble St, Broomfield, CO 80020",
+  "estimate_number": "BETZ_725_REC",
+  "date": "2026-12-09",
+  "claim_number": "",
+  "intro": "",
+  "markup_pct": null,
+  "overhead_pct": 10,
+  "profit_pct": 10,
+  "tax_pct": 0,
+  "level": "1st Floor",
+  "type_of_estimate": "Water",
+  "price_list": "CODE8X_OCT26",
+  "sketches": [
+    {
+      "title": "Bathroom",
+      "image": "/home/user/estimator/betz/Betz - Bathroom Sketch (draft).png"
+    }
+  ],
+  "rooms": [
+    {
+      "name": "Bathroom",
+      "height_ft": 8,
+      "floor_sf": 53,
+      "wall_sf": 233.33,
+      "floor_perimeter_lf": 29.5,
+      "ceiling_sf": 53,
+      "ceiling_perimeter_lf": 32
+    }
+  ],
+  "sections": [
+    {
+      "name": "Bathroom",
+      "option": "",
+      "items": [
+        {
+          "description": "Batt insulation - 6\" - R19 - paper / foil faced",
+          "quantity": 14,
+          "unit": "SF",
+          "unit_price": 1.48,
+          "trade": "Insulation",
+          "price_source": "price_book",
+          "note": "Joist bays at the exterior wall within the ceiling opening, approx. 7 LF x 2'"
+        },
+        {
+          "description": "Insulation labor minimum",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 159.62,
+          "trade": "Insulation",
+          "price_source": "price_book",
+          "category": "INSULATION",
+          "group": "Insulation",
+          "note": "Labor minimum $171.24 less approx. $11.62 insulation labor in the line item above"
+        },
+        {
+          "description": "Mask per square foot for drywall work",
+          "quantity": 53,
+          "unit": "SF",
+          "unit_price": 0.3,
+          "trade": "Drywall",
+          "price_source": "price_list"
+        },
+        {
+          "description": "1/2\" drywall - hung, taped, ready for texture",
+          "quantity": 28,
+          "unit": "SF",
+          "unit_price": 2.76,
+          "trade": "Drywall",
+          "price_source": "price_list",
+          "note": "Ceiling opening 7'0\" x 3'11\" along the exterior wall = 27.4 SF"
+        },
+        {
+          "description": "Tape joint for new to existing drywall - per LF",
+          "quantity": 7,
+          "unit": "LF",
+          "unit_price": 8.44,
+          "trade": "Drywall",
+          "price_source": "price_list",
+          "note": "Edge of ceiling patch to existing ceiling"
+        },
+        {
+          "description": "Remove Wallpaper",
+          "quantity": 36,
+          "unit": "SF",
+          "unit_price": 0.64,
+          "trade": "Drywall",
+          "price_source": "price_book",
+          "category": "WALLPAPER",
+          "group": "Drywall",
+          "note": "Window wall only (striped paper and border): 4'6\" x 8' plus area above tub surround, less window. Wallpaper is not being replaced."
+        },
+        {
+          "description": "Texture drywall - smooth / skim coat",
+          "quantity": 64,
+          "unit": "SF",
+          "unit_price": 1.83,
+          "trade": "Drywall",
+          "price_source": "price_list",
+          "note": "Window wall after wallpaper removal (36 SF) and ceiling patch (28 SF)"
+        },
+        {
+          "description": "Seal the surface area w/PVA primer - one coat",
+          "quantity": 36,
+          "unit": "SF",
+          "unit_price": 0.68,
+          "trade": "Drywall",
+          "price_source": "price_book",
+          "group": "Drywall",
+          "note": "Skim-coated window wall, before texture"
+        },
+        {
+          "description": "Texture drywall - machine",
+          "quantity": 36,
+          "unit": "SF",
+          "unit_price": 0.83,
+          "trade": "Drywall",
+          "price_source": "price_list",
+          "note": "Window wall, texture to match existing walls"
+        },
+        {
+          "description": "Drywall labor minimum",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 45.0,
+          "trade": "Drywall",
+          "price_source": "price_book",
+          "category": "DRYWALL",
+          "group": "Drywall",
+          "note": "Labor minimum $293.79 less approx. $248.79 drywall labor in the line items above"
+        },
+        {
+          "description": "Toilet tank - Detach & reset",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 98.2,
+          "trade": "Plumbing",
+          "price_source": "price_list",
+          "note": "Tank sits against the window wall; removed for skim coat, texture and paint behind it"
+        },
+        {
+          "description": "R&R Plumbing fixture supply line",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 33.9,
+          "trade": "Plumbing",
+          "price_source": "price_list"
+        },
+        {
+          "description": "Handicap grab bar - Detach",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 45.22,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_book",
+          "group": "Bath Accessories",
+          "note": "Grab bar on window wall, removed for wallpaper removal and skim coat"
+        },
+        {
+          "description": "Handicap grab bar - Reset",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 45.22,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_book",
+          "group": "Bath Accessories"
+        },
+        {
+          "description": "Toilet paper holder - Detach & reset",
+          "quantity": 1,
+          "unit": "EA",
+          "unit_price": 24.68,
+          "trade": "Finish Carpentry / Trim",
+          "price_source": "price_list",
+          "group": "Bath Accessories",
+          "note": "Window wall"
+        },
+        {
+          "description": "Mask and prep for paint - plastic, paper, tape (per LF)",
+          "quantity": 32,
+          "unit": "LF",
+          "unit_price": 1.55,
+          "trade": "Painting",
+          "price_source": "price_book"
+        },
+        {
+          "description": "Mask the floor per square foot - plastic and tape - 4 mil",
+          "quantity": 53,
+          "unit": "SF",
+          "unit_price": 0.28,
+          "trade": "Painting",
+          "price_source": "price_book"
+        },
+        {
+          "description": "Paint the walls and ceiling - two coats",
+          "quantity": 226,
+          "unit": "SF",
+          "unit_price": 1.14,
+          "trade": "Painting",
+          "price_source": "price_book",
+          "note": "Ceiling 53 SF (patch ties into full ceiling). Walls 173 SF: 256 SF gross less door, window and tub surround (paint above surround only). All walls included as the window wall is skimmed and retextured and the room is repainted to a uniform finish."
+        },
+        {
+          "description": "Final cleaning - construction - Residential",
+          "quantity": 53,
+          "unit": "SF",
+          "unit_price": 0.46,
+          "trade": "Demolition & General Conditions",
+          "price_source": "price_list"
+        }
+      ]
+    }
+  ],
+  "trades": [
+    {
+      "trade": "Demolition & General Conditions",
+      "option": "",
+      "bullets": [
+        "Final construction cleaning — Bathroom"
+      ],
+      "note": "Construction cleaning is a general cleanup of the work areas done daily as work progresses. It is not a deep clean."
+    },
+    {
+      "trade": "Insulation",
+      "option": "",
+      "bullets": [
+        "Install new batt insulation at the exterior wall in the open ceiling"
+      ]
+    },
+    {
+      "trade": "Drywall",
+      "option": "",
+      "bullets": [
+        "Protect the room, then replace removed ceiling drywall — 1/2\", taped to existing",
+        "Remove wallpaper and border — window wall (wallpaper is not being replaced)",
+        "Skim coat and prime the window wall and ceiling patch, then texture to match existing"
+      ],
+      "note": "Texture is matched to blend with the existing surface. An exact match is not always achievable on a repair, and there can be some variation between new and existing texture."
+    },
+    {
+      "trade": "Plumbing",
+      "option": "",
+      "bullets": [
+        "Detach and reset toilet tank for wall work behind it",
+        "Replace supply line"
+      ],
+      "note": "Supply lines are replaced when they are disturbed so old seals don't dry out and leak later."
+    },
+    {
+      "trade": "Finish Carpentry / Trim",
+      "option": "",
+      "bullets": [
+        "Detach and reset grab bar and toilet paper holder — window wall"
+      ]
+    },
+    {
+      "trade": "Painting",
+      "option": "",
+      "bullets": [
+        "Mask, prep and protect floors for painting",
+        "Paint all walls and the ceiling — two coats (walls above the tub surround only)"
+      ]
+    }
+  ],
+  "scopes": [],
+  "questions": []
+}
