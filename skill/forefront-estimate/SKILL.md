@@ -90,6 +90,10 @@ hub, the job folder's `estimate/` directory).
   rooms it covers (see "ITEL pricing" in step 2).
 - A DocuSketch share link (`app.docusketch.com/player/...`) is a 360° viewer. Its photos usually can't be
   read from the link, so ask for the downloaded photos or photo report instead.
+- Downloaded DocuSketch 360 photos come as six cube faces per shot (`f/b/l/r/u/d` jpgs). The `d` face shows the
+  floor (carpet, pad, tack strip); `f/b/l/r` show the walls. Leave out frames with occupants when picking photos.
+- The **claim number** is often written on a notebook or the whiteboard in a CompanyCam photo: search the
+  project's photos' AI descriptions for "claim" before asking.
 - **Xactimate price list (.PLX)**: encrypted by Xactware and can't be read. Prices come from
   `references/xactimate_prices.csv` instead, which is imported each month from a rate-sheet PDF exported from
   Xactimate (`py -m estimator import-pricelist`). Pick the list for the job's market (Boulder County address ->
@@ -160,6 +164,8 @@ category that reaches its minimum on its own gets none.
    `price_source: "price_list"`, and set `category` (e.g. "ELECTRICAL") and `group` so it prints with that trade.
    Note the math for the adjuster: "Labor minimum $322.48 less $53.02 electrical labor in the line items above".
    Its customer `trade` is the trade of the work it covers; no customer bullet of its own.
+   The customer Reconstruction Estimate prints a note under any trade that carries a labor minimum
+   ("Includes a $X labor minimum ...") automatically, so the trade total higher than its line items is explained.
 5. When a category is close to its minimum (within about 10%) but over it, add none and say so in the report:
    Xactimate will add it when Hunter enters the estimate if its labor split comes out under.
 
@@ -200,8 +206,9 @@ shows none.
   "Toilet - Reset" when mitigation already pulled it, with new angle stop and supply line as usual. Replace a
   toilet only when it is cracked or broken, or when the estimator says to.
 - **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
-  strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
-  relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
+  strip - per LF" alongside new carpet. On a repair (carpet relaid, pad replaced) never remove or R&R tack strip
+  that is still down: mitigation usually lifts the carpet off it and leaves it. Price "Tackless strip - per LF"
+  only for strip that was actually removed (check the mitigation invoice and photos).
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
@@ -245,6 +252,31 @@ association's rules differ. Ask Hunter what the HOA covers on this job; don't as
 - Customer is the management company for HOA documents and the unit owner for theirs. Name multi-party files by
   property and unit ("<Property> - Unit <number> - ...") so the parties' copies can be told apart.
 - More rules get added here as jobs teach them.
+
+### When Forefront did the mitigation (reconcile with their invoice)
+
+Mitigation's invoice is the record of what came out, and mitigation often misses things on it. Pull it before
+scoping a recon that follows our own mitigation, and reconcile line by line.
+- **Find it in Homebase**: `GET /api/v1/projects?q=<last name>` lists both jobs (mitigation and recon have
+  separate job numbers). `GET /projects/{id}/documents` lists the files; download one with
+  `GET /api/v1/documents/{id}` (there is no `/download` route). Read the invoice detail PDF; the dry log and
+  HotKey CSVs give drilled-hole counts and extraction areas.
+- **Map rooms** by mitigation's room names and sizes (their "Hall Bathroom" may be DocuSketch "Main #4"), and
+  say both names in the line note.
+- **Never repeat a mitigation tear-out.** If they tore out the toe kick, pad or baseboard, we only install new.
+- **Carpet pad** = mitigation's pad tear-out SF, priced as "Carpet pad" to match the existing pad (never High
+  grade unless Hunter says so). **Carpet relay is bigger than the pad**: about 2' past the cut edge, so the old
+  pad can be cut back to straight lines and the new pad seamed in. **Clean and deodorize** covers their whole
+  extracted area.
+- **Tack strip**: left in place when mitigation lifts carpet, so don't scope it (see the tackless rule above).
+- **Baseboard**: assume new baseboard for everything mitigation removed, torn out or "detached", unless the
+  saved baseboard is seen on site. Seal and paint it all.
+- **Drying holes**: every hole mitigation drilled behind the baseboard gets "Fill holes created by wall cavity
+  drying" (EA). Holes where nothing will cover them (closets with no base) get a drywall patch and paint
+  instead, and come out of the fill count.
+- **Seen on site but not on their invoice** (other rooms' baseboard, bifolds off the track, supply lines
+  disconnected): keep it, with the note "Not on the mitigation invoice; seen on site."
+- Cite their quantity in each line note ("their invoice: 15 LF") and recompute labor minimums afterwards.
 
 ## 3. Write the customer wording
 

@@ -144,7 +144,11 @@ class Job:
                 total = r2(sum(self.line_total(i) for i in items) * (1 + self.markup / 100))
                 t = texts.get((option, trade), {})
                 bullets = t.get("bullets") or list(dict.fromkeys(i["description"] for i in items))
-                trades.append({"name": trade, "total": total, "bullets": bullets, "note": t.get("note", "")})
+                # a labor minimum has no bullet of its own, so the trade says it is in the total
+                lmin = r2(sum(self.line_total(i) for i in items if "labor minimum" in i["description"].lower())
+                          * (1 + self.markup / 100))
+                trades.append({"name": trade, "total": total, "bullets": bullets, "note": t.get("note", ""),
+                               "labor_min": lmin})
             st = scope_text.get(option, {})
             areas = st.get("areas") or ", ".join(dict.fromkeys(
                 s["name"] for s in self.sections if s.get("option", "") == option
@@ -226,8 +230,8 @@ def callout(text: str, left_border=True):
 def money_table(rows, total_rows=(), italic_rows=(), plain_rows=(), col2=1.6 * inch):
     data = [[Paragraph(esc(a), BODY_S), Paragraph(f"<b>{esc(b)}</b>", RIGHT)] for a, b in rows]
     t = Table(data, colWidths=[WIDTH - col2, col2])
-    st = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 4),
-          ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]
+    st = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2),
+          ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]
     for r in plain_rows:
         st.append(("LINEBELOW", (0, r), (-1, r), 0.6, RULE))
     for r in total_rows:
@@ -269,15 +273,15 @@ def make_doc(path: Path, title: str, company: dict) -> BaseDocTemplate:
         c.saveState()
         c.setFont("Helvetica", 7.5)
         c.setFillColor(colors.HexColor("#9aa5b1"))
-        c.drawString(MARGIN, 0.4 * inch, title)
-        c.drawRightString(PAGE_W - MARGIN, 0.4 * inch, f"{company.get('name', '')} | Page {doc.page}")
+        c.drawString(MARGIN, 0.12 * inch, title)
+        c.drawRightString(PAGE_W - MARGIN, 0.12 * inch, f"{company.get('name', '')} | Page {doc.page}")
         c.restoreState()
 
     doc = BaseDocTemplate(str(path), pagesize=letter, title=title, leftMargin=MARGIN, rightMargin=MARGIN,
-                          topMargin=0.55 * inch, bottomMargin=0.65 * inch)
-    f1 = Frame(MARGIN, 0.65 * inch, WIDTH, PAGE_H - band_h - 0.2 * inch - 0.65 * inch, id="f1",
+                          topMargin=0.4 * inch, bottomMargin=0.25 * inch)
+    f1 = Frame(MARGIN, 0.3 * inch, WIDTH, PAGE_H - band_h - 0.2 * inch - 0.3 * inch, id="f1",
                leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
-    f2 = Frame(MARGIN, 0.65 * inch, WIDTH, PAGE_H - 0.55 * inch - 0.65 * inch, id="f2",
+    f2 = Frame(MARGIN, 0.3 * inch, WIDTH, PAGE_H - 0.55 * inch - 0.3 * inch, id="f2",
                leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate("first", [f1], onPage=first, autoNextPageTemplate="later"),
                           PageTemplate("later", [f2], onPage=footer)])
@@ -289,8 +293,8 @@ def info_block(cols: list[tuple[str, str]], rule_color):
              [Paragraph(val, BODY_S) for _, val in cols]]
     t = Table(cells, colWidths=[WIDTH / len(cols)] * len(cols))
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                           ("BOTTOMPADDING", (0, 0), (-1, 0), 5), ("BOTTOMPADDING", (0, 1), (-1, 1), 10)]))
-    return [t] + rule(rule_color, 1.2, 8)
+                           ("BOTTOMPADDING", (0, 0), (-1, 0), 5), ("BOTTOMPADDING", (0, 1), (-1, 1), 4)]))
+    return [t] + rule(rule_color, 1.2, 4)
 
 
 def address_html(addr: str) -> str:
@@ -316,23 +320,101 @@ def scope_flowables(scope: dict, has_options: bool, agreement: bool) -> list:
             out.append(Paragraph(esc(scope["description"] or f"Optional add-on. Priced separately. This section is "
                                      f"not included in the {word} unless accepted."), NOTE))
     for t in scope["trades"]:
-        block = [Spacer(1, 7), Bar(t["name"], money(t["total"])), Spacer(1, 3)]
+        block = [Spacer(1, 3), Bar(t["name"], money(t["total"])), Spacer(1, 3)]
         block += [Bullet(esc(b), bar=agreement) for b in t["bullets"]]
         if t["note"]:
-            block += [Spacer(1, 3), callout(esc(t["note"]), left_border=not agreement) if len(t["note"]) > 130
+            block += [Spacer(1, 3), callout(esc(t["note"]), left_border=not agreement) if len(t["note"]) > 400
                       else Paragraph(esc(t["note"]), NOTE)]
+        if t.get("labor_min"):
+            block += [Paragraph(f"Includes a {money(t['labor_min'])} labor minimum: the work above is less than "
+                                "the minimum charge for this trade.", NOTE)]
         out.append(KeepTogether(block))
     return out
 
 
 def exclusions(company: dict, word: str, agreement: bool) -> list:
-    out = [Paragraph("What This Does Not Include", H2)]
+    out = [Paragraph("What This Does Not Include", S("h2c", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceBefore=6, spaceAfter=3))]
     for e in company.get("exclusions", []):
-        out += [Bullet(f"<b>{esc(e['lead'])}</b> {esc(e['text'].replace('{doc}', word))}", bar=agreement), Spacer(1, 2)]
+        out += [Bullet(f"<b>{esc(e['lead'])}</b> {esc(e['text'].replace('{doc}', word))}", bar=agreement), Spacer(1, 1)]
     return out
 
 
 # ---------------------------------------------------------------- Reconstruction Estimate
+
+def itemized_flowables(job, d) -> tuple[list, float]:
+    """Pages after the Estimate for an adjuster who wants line items, measurements and labor / material:
+    one table per room (qty, unit, unit price, material, labor, total, line note) under its "measurements" line,
+    a summary that ties to the Total Job Price, and the floor plan. Turned on by "itemized": true in estimate.json;
+    per item "material" (material per unit) and "material_est" (true when it is Forefront's estimate)."""
+    from reportlab.platypus import Image as RLImage
+    out = [PageBreak(), Paragraph("Itemized Line Items, Measurements, Labor and Material",
+           S("h2i", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceAfter=3)),
+           Paragraph((f"Claim {esc(d['claim_number'])} · " if d.get("claim_number") else "") +
+                     "Unit prices are before overhead and profit. Overhead and profit are added once, in the summary at the end.",
+                     SMALL), Spacer(1, 6)]
+    meas = d.get("measurements", {})
+    H = S("ih", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=MUTED, alignment=TA_RIGHT)
+    HL = S("ihl", fontName="Helvetica-Bold", fontSize=6.5, leading=8, textColor=MUTED)
+    C = S("ic", fontSize=7.5, leading=9.5, alignment=TA_RIGHT)
+    D = S("id", fontSize=7.5, leading=9.5)
+    N = S("in", fontName="Helvetica-Oblique", fontSize=6.5, leading=8.5, textColor=MUTED)
+    widths = [WIDTH * w for w in (0.43, 0.07, 0.05, 0.1, 0.11, 0.11, 0.13)]
+    tm = tl = te = top = 0.0
+    any_est = False
+    for sec in job.sections:
+        items = sec.get("items", [])
+        if not items:
+            continue
+        rows = [[Paragraph("DESCRIPTION", HL), Paragraph("QTY", H), Paragraph("UNIT", HL), Paragraph("UNIT PRICE", H),
+                 Paragraph("MATERIAL", H), Paragraph("LABOR", H), Paragraph("TOTAL", H)]]
+        sm = sl = se = 0.0
+        for i in items:
+            ext = job.ext(i)
+            mat = r2(float(i.get("quantity", 0)) * float(i.get("material", 0) or 0))
+            lab = r2(ext - mat)
+            star = "*" if i.get("material_est") and mat else ""
+            any_est |= bool(star)
+            desc = [Paragraph(esc(i["description"]), D)]
+            if i.get("note"):
+                desc.append(Paragraph(esc(i["note"]), N))
+            q = float(i.get("quantity", 0))
+            rows.append([desc, Paragraph(f"{q:,.2f}".rstrip("0").rstrip("."), C), Paragraph(esc(i.get("unit", "")), D),
+                         Paragraph(money(float(i["unit_price"])), C), Paragraph(money(mat) + star, C),
+                         Paragraph(money(lab), C), Paragraph(money(ext), C)])
+            sm += mat; sl += lab; se += ext; top += job.op(i)
+        B = S("ib", fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, alignment=TA_RIGHT)
+        rows.append([Paragraph(f"<b>{esc(sec['name'])} subtotal</b>", D), "", "", "", Paragraph(money(r2(sm)), B),
+                     Paragraph(money(r2(sl)), B), Paragraph(money(r2(se)), B)])
+        t = Table(rows, colWidths=widths, repeatRows=1)
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 0.8, NAVY),
+                               ("LINEBELOW", (0, 1), (-1, -2), 0.4, RULE), ("LINEABOVE", (0, -1), (-1, -1), 0.8, NAVY),
+                               ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3)]))
+        block = [Bar(sec["name"], money(r2(se)) + " before O&P"), Spacer(1, 3)]
+        if meas.get(sec["name"]):
+            block += [Paragraph("<b>Measurements:</b> " + esc(meas[sec["name"]]), S("im", fontSize=7.5, leading=10, textColor=BODY)), Spacer(1, 3)]
+        out += [KeepTogether(block + [t]), Spacer(1, 8)]
+        tm += sm; tl += sl; te += se
+    total = r2(te + top)
+    summ = [("Line items before overhead and profit", money(r2(te))),
+            ("    Material", money(r2(tm))), ("    Labor (includes labor minimums)", money(r2(tl))),
+            (f"Overhead ({job.d.get('overhead_pct', 10):g}%) and profit ({job.d.get('profit_pct', 10):g}%), figured per line", money(r2(top))),
+            ("Total Job Price", money(total))]
+    summary_block = [Paragraph("Summary", S("h2s", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceAfter=3)),
+                     money_table(summ, total_rows=[4], plain_rows=[1, 2])]
+    foot = ("Labor is the unit price less the material component. ")
+    if any_est:
+        foot += ("Material marked * is Forefront's estimate of the material in that unit price. Detach and reset, reset, relay, hourly and labor-minimum lines are labor only.")
+    out += [KeepTogether(summary_block + [Spacer(1, 4), Paragraph(esc(foot), SMALL)])]
+    fp = d.get("floor_plan")
+    if fp and Path(fp).exists():
+        from PIL import Image as PI
+        w, h = PI.open(fp).size
+        iw = WIDTH; ih = iw * h / w
+        out += [PageBreak(), Paragraph(esc(d.get("floor_plan_title", "Floor Plan")), S("h2f", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceAfter=6)),
+                RLImage(fp, iw, ih)]
+    return out, total
+
 
 def render_estimate(job: Job, company: dict, path: Path):
     d, scopes = job.d, job.scopes()
@@ -359,14 +441,13 @@ def render_estimate(job: Job, company: dict, path: Path):
         story += [Paragraph("Cost Summary", H2),
                   money_table(rows, total_rows=[1, len(rows) - 1], italic_rows=range(2, len(rows) - 1),
                               plain_rows=[0, *range(2, len(rows) - 1)])]
-    story.append(Paragraph(esc(company.get("amounts_note", "")), S("an", fontSize=7.5, textColor=MUTED, spaceBefore=6)))
     for scope in scopes:
         story += scope_flowables(scope, has_options, agreement=False)
     story += exclusions(company, "estimate", agreement=False)
 
     billing = company.get("billing", [])
     pcts = [b["pct"] for b in billing]
-    tail = [Paragraph("Job Total &amp; Billing", H2)]
+    tail = [Paragraph("Job Total &amp; Billing", S("h2b", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=NAVY, spaceBefore=6, spaceAfter=6))]
     if has_options and not units:
         head = ["", "Total"] + [f"{b['short']} ({b['pct']:g}%)" for b in billing]
         rows = [("Total Job Price (Base Scope)", scopes[0]["total"], True)]
@@ -383,18 +464,22 @@ def render_estimate(job: Job, company: dict, path: Path):
         t = Table(data, colWidths=widths)
         t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 1.2, NAVY), ("LINEBELOW", (0, 1), (-1, -2), 0.6, RULE),
                                ("LINEBELOW", (0, -1), (-1, -1), 1.2, NAVY), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                               ("TOPPADDING", (0, 1), (-1, -1), 7), ("BOTTOMPADDING", (0, 1), (-1, -1), 7)]))
+                               ("TOPPADDING", (0, 1), (-1, -1), 3), ("BOTTOMPADDING", (0, 1), (-1, -1), 3)]))
         tail += [t, Paragraph(f"Payment for the Base Scope, and for the optional {esc(names.lower())} if accepted, is "
-                              "Owner’s responsibility per the schedule above.", S("p", fontSize=7.5, textColor=MUTED, spaceBefore=6))]
+                              "Owner’s responsibility per the schedule above.", S("p", fontSize=7.5, textColor=MUTED, spaceBefore=2))]
     else:
         total = combined if units else scopes[0]["total"]
         rows = [("Total Job Price", money(total))] + [(f"{b['label']} ({b['pct']:g}%)", money(v))
                                                      for b, v in zip(billing, payments(total, pcts))]
         tail += [money_table(rows, total_rows=[0], plain_rows=range(1, len(rows))),
                  Paragraph("Payment for the full Total Job Price is Owner’s responsibility per the schedule above.",
-                           S("p", fontSize=7.5, textColor=MUTED, spaceBefore=6))]
-    tail += [Spacer(1, 6), Paragraph(esc(company.get("license_line", "")), BODY_S)]
+                           S("p", fontSize=7.5, textColor=MUTED, spaceBefore=2))]
+    tail += [Spacer(1, 2), Paragraph(esc(company.get("license_line", "")), BODY_S)]
     story.append(KeepTogether(tail))
+    if d.get("itemized"):
+        extra, itot = itemized_flowables(job, d)
+        story += extra
+        print(f"Itemized total: {money(itot)}")
     make_doc(path, "Reconstruction Estimate", company).build(story)
     return scopes
 
