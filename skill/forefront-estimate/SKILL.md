@@ -300,6 +300,14 @@ The owner's selections are every finish the estimate replaces new (flooring, til
 cabinet, bath accessories, plus grout and paint colors). Items being reset (countertops, sinks, faucets,
 appliances, toilets, doors) are not selections; neither is anything another party is paying for.
 
+**Product picture for website selections (always).** When a selection's product comes from a website (Home
+Depot, Lowe's, Floor & Decor, a manufacturer page, a link the owner or Hunter sent), the Agreement shows its
+picture: save the product image (the swatch or room shot from the product page) to the job's scratch folder and
+set `image` and `caption` on that `selections` entry (caption: brand, product, color, SKU), and put the page in a
+`["Source", "<url>"]` field. If the site can't be reached from the session, ask Hunter for a screenshot or the
+image file before sending the Agreement; don't send it without the picture and don't swap in a different product's
+image. Selections viewed in person can use Hunter's photo of the sample the same way.
+
 Signature blocks: the Reconstruction Agreement and any Material Selection Approval sheet carry only the
 Customer / Homeowner signature block — no Forefront representative signature line.
 
@@ -394,6 +402,26 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 
 render.py names the documents by the customer's last name: `<Last Name> - Reconstruction Estimate.pdf`,
 `<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`.
+
+### Production handoff (every time the Agreement goes to Homebase for signature)
+
+Sending the Agreement (or anything else) to Homebase for signature is the handoff to production: Shannon (PM) and
+her Claude build the work orders and POs from it. Every time, also put a **Production Handoff** in the job's
+Homebase documents:
+1. Fill the `handoff` block in estimate.json (see references/estimate_format.md): job number, payer/claim,
+   contacts, access, materials to order (item, spec, qty, unit, vendor, note), trade notes, suggested
+   sequence, site notes, open items, and a `changes` entry for this version.
+2. Run `python scripts/handoff.py estimate.json --out <dir>`. It writes `<Last Name> - Production Handoff.txt`
+   (Markdown text; Homebase stores .txt, not .md): job facts, trades at a glance, materials to order, work
+   orders by trade with their line items, sequence, site notes, selections, room measurements, open items and
+   revision history. The line items, quantities and totals come from the estimate itself.
+3. Upload it to the job: `POST /api/v1/projects/<id>/documents` with `kind=scope`,
+   `title=<Last Name> - Production Handoff`, `version=<handoff.version>`, an Idempotency-Key and
+   `X-Acting-User-Email`. Put a copy in the job's Drive folder with the other outputs.
+
+**Any change after it's sent and resent** (scope, price, selection, schedule note): bump `handoff.version`, add a
+`changes` entry saying what changed, regenerate, and upload it again as the new version, alongside the new
+Agreement. Never leave Homebase holding a handoff older than the Agreement it sits next to.
 
 ## 5. Report back
 

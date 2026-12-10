@@ -68,6 +68,12 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 - **markup_pct**: null uses the company default from assets/company.json. Applies to the customer documents
   only; the Xactimate-style PDF is at price-book prices.
 - **selections**: optional; only the Agreement prints them. Leave out when there are none.
+- **selections[].image / caption**: the product picture printed with the selection. Required when the
+  product came from a website (save the product image; add a ["Source", "<url>"] field).
+- **handoff**: optional; read only by scripts/handoff.py for the Production Handoff sent to Homebase with the
+  Agreement. Keys: `job_number`, `version` (bump on every resend), `payer`, `claim`, `contacts` [str],
+  `access`, `materials` [{item, spec, qty, unit, vendor, note}], `trade_notes` {trade: note}, `sequence` [str],
+  `site_notes` [str], `open_items` [str], `changes` [{version, date, summary}].
 - **rooms**: optional; adds dimensions to the Xactimate-style PDF. Paste from `read_esx.py --json`.
 - **estimate_number**: printed under JOB on the Estimate. Use the Xactimate estimate name when there is one
   (e.g. SMITH_123_REC), otherwise LASTNAME_STREETNUMBER_REC.
