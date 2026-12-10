@@ -30,7 +30,20 @@ hub, the job folder's `estimate/` directory).
   estimate name as `estimate_number`. While you have the line items in front of you, look for the slips an
   estimator would want caught before the customer sees a price: an install with no matching removal (new carpet
   but no carpet removal), a quantity far off the room size (1 SF of membrane on a 250 SF floor), a labor minimum
-  triggered by such a slip, or $0 open/bid items. Don't change the Xactimate; mention them in the report.
+  triggered by such a slip, $0 open/bid items, or a line with a blank or 0 quantity that should carry one (a
+  "Countertop - Reset" at 0 SF over new base cabinets: base cabinet LF x 2.125' for a standard 25.5" deep top).
+  Don't change the Xactimate; mention them in the report.
+  - **Two of the same line is not always a duplicate.** On an occupied unit with one bathroom, the toilet and
+    vanity get one detach & reset in mitigation's scope and one in ours. Ask before removing a line that looks
+    doubled, and check whether the other copy belongs to mitigation.
+  - **The customer total must match the Xactimate to the cent.** When splitting lines (cleaning per unit) leaves
+    a few cents of rounding, put the difference on a labor-minimum line's unit price and say so in the report.
+  - **Multi-unit buildings** (condo association, apartment building): give each unit its own `option`
+    ("Unit 1", "Unit 2", ...) plus "Common Areas", map the Xactimate's room names ("1 - Kitchen", "Unit 1") to
+    them, and split a building-wide line such as final cleaning across the areas by their floor SF, as its own
+    "Final Cleaning" trade in each area. Labor minimums go in their own "Labor Minimums" trade. Name trade
+    headings for the work actually done ("Baseboard Heater Covers", "Finish Carpentry / Trim — Baseboard &
+    Doors"), not a generic category, and name an association by its full legal name ("..., Inc.").
 - **The job already has a Forefront Xactimate for these rooms** (an earlier loss on the same unit, a first version
   sent to another party): read it with `read_xactimate.py` and start from it. Keep its line items, quantities,
   calcs and notes as Hunter wrote them, and change only what the new scope changes (lines to add, lines another
@@ -231,6 +244,25 @@ shows none.
 - **Carrier-facing line notes** give the reason or the measurement in Hunter's usual wording. No loss labels
   ("first loss"), no commentary about what another party is paying, unless Hunter asks for it. One scope by room
   unless he asks for it split.
+- **A vanity mitigation discards is a new cabinet only.** Insurance usually pays for the vanity cabinet itself;
+  the top and faucet are reused. Scope "Vanity" (cabinet, LF) plus "Install Vanity top - one sink - cultured
+  marble" (or the matching top) to put the existing top and faucet back on it, keep the P-trap detach & reset,
+  angle stops and supply lines. Don't add a new top, faucet or new trap unless the photos show them damaged.
+- **Hardwood sand and refinish carries a standard package**, and each piece holds up when an adjuster pushes
+  back. With every sand and refinish:
+  - "Additional coats of finish (per coat)" on the refinished SF. NWFA calls for a sealer and then topcoats, so
+    even the low end is three coats.
+  - Baseboard detach & reset plus paint baseboard on the refinished rooms' perimeter, not masking: NWFA prep is
+    to remove the base, and the edger has to run to the wall.
+  - "Dust Containment" (8 HR per unit or work area) with Hunter's note, plus "Add for dustless floor sanding" on
+    the refinished SF.
+  When an adjuster asks to drop one, answer with the NWFA wording in `references/nwfa_guidelines.md`.
+- **Carpet waste: scope it at F x 1.15.** Xactimate's roll-and-cut waste can run well past that, and adjusters
+  (Sedgwick, for one) ask for F x 1.15 on carpet and glue-down carpet. Hunter accepts it, so start there and
+  skip the revision round.
+- **Measurement backup**: when someone asks why a quantity is bigger than the room, it is usually sub-rooms in
+  the sketch (closets, lockers, a hall section, a vanity area) counted with the room, or carpet waste. List the
+  sketch areas that add up to the quantity.
 
 ### Condos and HOA jobs
 
@@ -360,7 +392,21 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 - Adjusters ask for supplemental items in **bold**: only the missing and changed lines are supplements.
 - The fastest ESX is the adjuster's own: ask for it, so Hunter imports it and types only the supplements.
 - Check the thread again right before drafting a reply. Hunter may have sent the last draft and the adjuster
-  may have answered since.
+  may have answered since. A draft that is no longer in Drafts (get_draft "not found", delete_draft "Message not
+  a draft") was usually sent: search Sent before recreating it, and reply to the sent message. Also check whether Hunter started his own draft in the thread; say so
+  rather than leaving two.
+
+### When an adjuster asks for changes
+
+- **Small changes go as line items, not a new ESX.** Unless the adjuster asks for an ESX, list only the lines
+  that change, in Xactimate's room and wording: "Remove: <description>, <qty> <unit>" / "Add: ..." / "<line #>
+  <description> should be <qty>". No prices or O&P math unless Hunter asks; the adjuster enters them in their
+  own estimate.
+- **Answer the adjuster's list point by point**, in their numbering. What Hunter accepts: "we can make this
+  work." What he holds: say it stays, why, and the source (NWFA wording from `references/nwfa_guidelines.md`
+  for hardwood refinish items). Don't commit to or argue a point before Hunter has decided it; ask him.
+- **Mitigation questions go to the mitigation team** (see Company details): give the adjuster their contact,
+  and in group threads write "I'll let Erick and Jess speak to the mitigation portion".
 
 ### File names
 
@@ -468,7 +514,9 @@ steps below and the Chrome upload; they are only for claude.ai.
 **Attachments**: homeowner gets the Reconstruction Estimate only (not the Agreement unless asked); adjuster gets
 the Xactimate Estimate + photo report. If the Gmail connector's `create_draft` describes file references,
 attach any file, whatever its size, by setting the attachment's `content` to
-`sha256:<sha256sum of the file>:<absolute path>` and skip the rest of this section. Otherwise the connector
+`sha256:<sha256sum of the file>:<absolute path>` and skip the rest of this section. Copy files the user uploaded
+into the outputs folder first and reference that copy: references to the uploads folder can fail to attach.
+Otherwise the connector
 takes attachments as inline base64, which has to be typed into the tool call, so:
 1. Shrink first: render with a 300–400px logo, then `qpdf --recompress-flate --compression-level=9
    --object-streams=generate in.pdf small.pdf` (aim for under ~15 KB / 20k base64 chars).
@@ -494,3 +542,7 @@ terms, default markup, and the `"xactimate"` block (letterhead, estimator detail
 current Xactimate price list, REMOVE and REPLACE split) and `references/component_costs.csv` come from
 `py -m estimator import-pricelist <items.pdf> --components <components.pdf>`. Re-uploading the rebuilt skill
 refreshes prices.
+
+**Mitigation team** (questions about mitigation scope, drying, invoices or what mitigation removed go to them):
+- Jessica Gustafson, Mitigation Director: jessica@forefrontteam.com, cell 720-415-1174, office 303-660-6216.
+- Erick (EQ): eq@forefrontteam.com.
