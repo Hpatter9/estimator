@@ -488,6 +488,13 @@ and the quantity to shop for, and say the agreement and scheduling follow once t
 asks whether they have to pick first, the answer is yes; never offer to schedule part of the job (demo,
 drywall) ahead of the selections.
 
+**Every email to an adjuster carries a photo report (no exceptions).** Before drafting any email to an
+adjuster or carrier (first send-off, revised estimate, supplement), build the photo report and attach it with the
+Xactimate Estimate. A draft to an adjuster with no `<Last Name> - Photo Report.pdf` attached is not done; check
+the attachments before reporting the draft back. Name the Xactimate attachment
+`<Last Name> - Xactimate Estimate - For Insurance.pdf`, and say "photo report" in the body. Save the photo
+report with the job's other outputs. When Hunter says to cc the homeowner, cc them; otherwise don't.
+
 **Photos always go out as a photo report.** Whenever an email includes photos — an adjuster send-off, a
 quote request to a subcontractor, a reply to a homeowner, anything — build a photo report PDF and attach
 that. Never attach loose image files, and say "photo report" in the body, not "photos attached". This holds
