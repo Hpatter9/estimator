@@ -266,6 +266,14 @@ and the quantity to shop for, and say the agreement and scheduling follow once t
 asks whether they have to pick first, the answer is yes; never offer to schedule part of the job (demo,
 drywall) ahead of the selections.
 
+**Job notes live in Homebase.** Any note left for whoever picks the job up next (production, another person's
+Claude) goes on the job in Homebase, never in CompanyCam, a local file or a chat reply alone. That is where
+Claude looks first when a job is handed over, so read the job's Homebase notes before starting on a job someone
+else worked. To file a note, draft an email to the job's log address (`office+<job#>@forefrontteam.com`) with
+the subject `<Last name> – <street address> – Handover Note`. Write it to be read cold: the agreed price and
+how it was reached, the budget by trade, sub quotes and what was decided, the scope including what was removed
+and why, open risks, and the remaining steps.
+
 **Photo report** (adjuster send-offs): pick the 6–12 photos that justify the scope (damage, the extent of
 removal, before-loss finishes that set the replacement), write one plain line per photo for an adjuster
 ("Ceiling drywall removed above the tub, approx. 4' x 6'"), put them in `picks.json` (format in the script's
