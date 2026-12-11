@@ -266,13 +266,32 @@ and the quantity to shop for, and say the agreement and scheduling follow once t
 asks whether they have to pick first, the answer is yes; never offer to schedule part of the job (demo,
 drywall) ahead of the selections.
 
-**Job notes live in Homebase.** Any note left for whoever picks the job up next (production, another person's
-Claude) goes on the job in Homebase, never in CompanyCam, a local file or a chat reply alone. That is where
-Claude looks first when a job is handed over, so read the job's Homebase notes before starting on a job someone
-else worked. To file a note, draft an email to the job's log address (`office+<job#>@forefrontteam.com`) with
-the subject `<Last name> – <street address> – Handover Note`. Write it to be read cold: the agreed price and
-how it was reached, the budget by trade, sub quotes and what was decided, the scope including what was removed
-and why, open risks, and the remaining steps.
+**Handover lives in Homebase.** Everything left for whoever picks the job up next (production, Kristi,
+Shannon, another person's Claude) goes on the job in Homebase, never in CompanyCam, a local file or a chat reply
+alone. Homebase's API is at `https://homebase.forefrontteam.com/api/v1` (`GET /api/v1/docs` is the reference;
+the session's proxy adds the key, so send `X-Acting-User-Email` with the estimator's address and an
+`Idempotency-Key` on every write). Find the job with `GET /projects?q=<job#>` and use its `id`. On a job someone
+else worked, read its notes, documents, orders and budget before changing anything.
+
+- **Files go in the job's Documents section.** Upload every finished document there when it is made:
+  `POST /projects/:id/documents` as multipart with `file`, `title` and `kind` (`contract` for the Agreement,
+  `estimate` for the Estimate and Xactimate, `report` for a photo report, `scope` for scope notes). Emails
+  bcc'd to the log address only file their attachments once they are sent, so a draft does not count.
+- **Scope notes go in the job's notes.** `POST /projects/:id/notes` with `prefix: "📐 Estimating handover"`.
+  Write it to be read cold: the agreed price and how it was reached, the scope room by room including what was
+  removed and why, the owner's selections, sub quotes and what was decided, the orders and budget, open risks,
+  and the remaining steps. Add a one-line dated update with `POST /projects/:id/hold-notes` while the job is in
+  Proposal Submitted.
+- **Work orders and purchase orders.** Read `GET /projects/:id/orders` and `/budget` first: production often has
+  drafts from the first estimate, and those are revised (`PUT /orders/:orderId/lines`,
+  `PATCH /orders/:orderId/details`), not duplicated. Where none exist, raise one draft per sub with
+  `POST /projects/:id/orders` (`work_order` for a sub's labor and the materials the sub buys, `purchase_order`
+  for materials Forefront buys). Leave `vendorAccountId` null: Kristi and Shannon assign contractors, so name
+  any sub who quoted in the order notes instead. Every line carries its quantity, rate and a `details` note
+  with the measurement, finish, sequence and anything the sub must not do. Point lines at the budget line for
+  their trade and keep the budget lines in step with the orders. Put away (`POST /orders/:orderId/delete`) an
+  order the final scope no longer needs and say so in the notes. Never send an order, and never use
+  `acceptance/send` (it emails the customer and raises a QuickBooks invoice) unless the estimator says to.
 
 **Photo report** (adjuster send-offs): pick the 6–12 photos that justify the scope (damage, the extent of
 removal, before-loss finishes that set the replacement), write one plain line per photo for an adjuster
