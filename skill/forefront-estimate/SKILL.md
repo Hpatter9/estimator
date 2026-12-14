@@ -332,6 +332,45 @@ being asked. Post a fresh note when the scope or selections change later, saying
   - **Allowances**: which items are expected to run over and go on a change order.
 - Report the note in one line (job, who was mentioned, the headings).
 
+## 8. Project Handoff email + project brief (Homebase Documents, for Shannon's Claude)
+
+When the customer has signed and paid and the job goes to production, Hunter sends a **"Project Handoff"**
+email. Each time that happens, whether you draft it or Hunter says it went out, also upload a **project
+brief** to the job's Homebase Documents. Shannon's Claude reads it to catch up on the whole job in one place.
+Do it without being asked.
+
+- **Handoff email** (Gmail draft only, never send). Use Hunter's wording:
+  - Opening: "Your project is officially set up and ready to move into the next phase. From here, Shannon will
+    be your Project Manager and main point of contact. Shannon will review your contract, get your materials
+    ordered, and handle scheduling. She'll keep you updated on timing as things come together. I've copied her
+    on this email. Feel free to reply directly to her with any questions going forward. Thanks again for
+    trusting us with your project!"
+  - Recipients: to the customer; cc the other owner(s), shannon@forefrontteam.com and kristi@forefrontteam.com;
+    bcc office+<job#>@forefrontteam.com. Use `includeSignature: true`.
+  - Attach the **signed** agreement. It's the `kind=contract` document created by "Homebase" after signing; the
+    last page shows the signature. Get it with `GET /api/v1/documents/<id>`.
+  - Check Sent mail first, so a handoff isn't drafted twice.
+- **Project brief**: upload to `POST /api/v1/projects/<uuid>/documents` with `kind=report`, title
+  "<Last name> <job#> - Project Brief (for production)", and an `Idempotency-Key`.
+  - Homebase refuses .md files. Write the brief in Markdown but upload it as **.txt** (`text/plain`).
+  - Before writing, read the job's Homebase notes, the documents list, the email threads with the customer and
+    the final estimate JSON. Check every fact against them.
+  - Sections:
+    - **TL;DR**: the signed contract version, total and deposit, and that earlier versions are superseded. The
+      cause of loss and the rooms affected. The customer's goal and constraints (selling, budget, deadline).
+      Contacts and roles. Carrier and claim number, and whether the owner is going ahead before approval.
+    - **How we got here**: a dated timeline table covering the walk, each estimate sent, selections, every
+      revision and why it changed, signature and deposit, and the handoff.
+    - **Two estimates, don't mix them up** (when there's an insurance estimate): both totals, what each
+      includes, which items are homeowner-only, ITEL status, and "invoice only the work actually done".
+    - **Scope as signed**: by area, with the unusual items called out, then every selection (brand, product,
+      SKU, quantity, allowance) and the hardware finish.
+    - **Check before ordering / scheduling**: numbered list. Include mismatches inside the signed paperwork,
+      such as stale wording left from an earlier version or a line-item size that differs from the selected
+      product, and say which one wins.
+    - **Where to find things**: Homebase documents and notes by title, and the email thread subjects.
+- After uploading, report the document title and id in one line.
+
 ## Company details
 
 `assets/company.json` holds Forefront's name, address, billing schedule, exclusions, waivers, agreement
