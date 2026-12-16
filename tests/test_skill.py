@@ -75,7 +75,7 @@ def test_render_all_documents(tmp_path):
     import pdfplumber
     with pdfplumber.open(tmp_path / "out" / "Doe - Reconstruction Estimate.pdf") as pdf:
         text = "\n".join(p.extract_text() for p in pdf.pages)
-    assert "Cost Summary" in text and "Optional: Pantry Repairs" in text and "DOE_1_REC" in text
+    assert "Pick your package" in text and "Pantry Repairs" in text and "DOE_1_REC" in text
     with pdfplumber.open(tmp_path / "out" / "Doe - Xactimate Estimate.pdf") as pdf:
         xtext = " ".join(" ".join(p.extract_text() or "" for p in pdf.pages).split())
     # Forefront's Xactimate layout: letterhead + cover wording, grouped line items, recaps; no dwelling summary

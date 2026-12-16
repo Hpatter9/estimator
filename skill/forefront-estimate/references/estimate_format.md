@@ -83,6 +83,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   `access`, `materials` [{item, spec, qty, unit, vendor, note}], `trade_notes` {trade: note}, `sequence` [str],
   `site_notes` [str], `open_items` [str], `changes` [{version, date, summary}].
 - **rooms**: optional; adds dimensions to the Xactimate-style PDF. Paste from `read_esx.py --json`.
+- **file_name** (optional): the name the PDF files start with, for a commercial customer ("Henry Group"). Default is the customer's last name.
 - **itemized**: optional. `true` adds itemized pages after the Reconstruction Estimate (each room's lines with
   QTY / UNIT / UNIT PRICE / MATERIAL / LABOR / TOTAL and notes, a summary with material, labor and O&P, and a
   floor plan page). Use it when an adjuster wants the estimate in our form but itemized with measurements,

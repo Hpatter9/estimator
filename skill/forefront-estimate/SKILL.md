@@ -1,6 +1,6 @@
 ---
 name: "forefront-estimate"
-description: "Forefront Building + Restoration's estimating workflow. Drafts reconstruction estimates from DocuSketch's floor plans (the measured floor-plan images or PDF), job notes and site photos, priced from Forefront's own price book, and produces their Reconstruction Estimate, Reconstruction Agreement and Xactimate-format PDFs, then drafts the send-off email in Gmail. Also turns an existing Xactimate estimate PDF into the customer Reconstruction Estimate / Agreement. Use this whenever someone wants to write, price, scope, convert, revise, re-send or email a reconstruction / repair / water / fire / mold estimate or agreement, uploads DocuSketch floor plans, an Xactimate PDF, or a zip of job photos, or mentions Forefront estimates, even if they don't say \"skill\"."
+description: "Forefront Building + Restoration's estimating workflow. Drafts reconstruction estimates from DocuSketch sketches, iPhone room scans, CompanyCam photos, job notes and site photos, priced from Forefront's price lists and price book, and produces their Reconstruction Estimate, Reconstruction Agreement and Xactimate-format PDFs, photo reports and the send-off email in Gmail; once the price is agreed, drafts the selections email, then files the handoff in Homebase. Also turns an existing Xactimate PDF into the customer documents. Use this whenever someone wants to write, price, scope, convert, revise, re-send or email a reconstruction / repair / water / fire / mold estimate or agreement, pastes a Homebase job page, uploads a DocuSketch export, an Xactimate PDF or job photos, asks what's next on an approved job, or mentions Forefront estimates, even if they don't say \"skill\"."
 ---
 
 # Forefront estimate
@@ -9,7 +9,7 @@ Turn a job into Forefront's documents:
 
 - **Reconstruction Estimate**: the customer summary in a "pick your package" layout: price boxes with the 50/40/10 payments for the base and each package, what each package covers, a price-by-trade table, optional do-it-yourself credits, what the owner supplies, the timeline, then the work by trade with plain-English bullets and the exclusions.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
-- **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
+- **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items. When the job has optional add-ons, also render a **"<Last Name> - Xactimate Estimate - For Insurance.pdf"** (see step 4).
 - **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead (step 6). Any email
   that includes photos carries them as a photo report, never as loose images.
 - **Xactimate entry sheet**: room, section, CAT / SEL / ACT / CALC per line, for when Hunter types the estimate into
@@ -30,7 +30,13 @@ repo only when Hunter asks to change the skill itself.
 
 ## Pick the path
 
-- **New job**: floor plans and/or notes and/or photos. Do step 0 first (scope and questions), then steps 1–6.
+- **New job**: a Homebase job page, a DocuSketch project, CompanyCam photos, floor plans, notes. Do step 0 first
+  (scope and questions), then steps 1–6. A pasted Homebase job page ("Project name / Name / Phone / Email / Loss
+  address") is the normal starting point: it gives the customer, the loss address, the customer email and the
+  `office+<job#>` bcc address.
+- **Estimate agreed, what's next / selections / "send the agreement"**: the insurer approved the estimate (or an
+  out-of-pocket homeowner said yes). Do step 7: the selections email comes next, and the Agreement only after the
+  homeowner has picked.
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
   "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
@@ -62,7 +68,31 @@ repo only when Hunter asks to change the skill itself.
   leaves something open (which rooms, what stays, what mitigation removed), ask before re-rendering. If the user only needs one
   document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render all three.
 
-## 0. Pull the job's sketch and photos yourself
+## 0. Settle the scope before building anything
+Pricing, writing estimate.json, rendering and uploading are the expensive part, and every wrong guess means
+doing them again. So gather first, ask everything at once, and build once.
+1. **Gather.** Do step 1 (read the inputs): photos, notes, walk transcript, measurements, earlier estimates on
+   the unit, the email thread. Don't run price lookups, write estimate.json or render anything yet.
+2. **Write the scope.** In your reply, give a short room-by-room list of what you plan to scope, where each
+   room's measurements come from (scan, DocuSketch, earlier Xactimate, a sister unit, sized from photos), and
+   the assumptions behind it.
+3. **Ask every question that would change a line item or a quantity, in one message.** Use AskUserQuestion when
+   it's available. Put the ones that move the price most first. Check these on every job:
+   - Who pays: insurance (claim number, adjuster), an HOA (and what it covers), or the owner out of pocket.
+   - Which rooms are affected, and which nearby rooms aren't.
+   - Replace or clean/relay (carpet, pad), patch or replace (drywall, ceilings).
+   - What mitigation already removed and what is still in place: flooring, pad, tack strip, underlayment,
+     baseboard, insulation, drywall, appliances, fixtures. This decides replace-only vs R&R vs reset.
+   - Whether what's under the damaged finish is sound (subfloor, underlayment, framing).
+   - Assemblies a photo can't show: drywall layers on a ceiling, fire-rated board, insulation in a wall.
+   - Finishes to match: brand, product and color, and whether it is still sold. Check the market before
+     scoping a match on a discontinued product.
+   - Any room sized from photos or a sister unit rather than measured.
+4. **Wait for the answers.** Build only once they're in, or once the estimator says to go ahead on your
+   assumptions. Small open points become stated assumptions in the report, not reasons to wait.
+5. **Then build once** (steps 2–6). After that, changes are revisions to estimate.json, not a rebuild.
+
+## 0b. Pull the job's sketch and photos yourself
 
 Don't ask Hunter to download and upload anything that can be fetched. Do both of these first, in this order,
 and say in one line what came back (e.g. "DocuSketch: 1 floor, 6 scan positions. CompanyCam: 23 photos.").
@@ -168,7 +198,17 @@ case (a 20' x 20' two-car garage, baseboard at the vanity/toilet only) and flag 
   8' ceiling: if the user gave real heights use them, otherwise carry on at 8' and list it as an assumption, because
   walls change with height and floors don't. Check the images are actually this property (room names and layout
   match the photos) before using them; a mismatched image has come through before. Watch for rooms whose
-  labelled rectangles overlap (an L-shaped living/dining) and don't count the overlap twice.
+  labelled rectangles overlap (an L-shaped living/dining) or that include a stairwell (deduct the stair opening
+  from a hall/landing), and don't count the overlap twice.
+- **DocuSketch photos in the job folder**: when Hunter hasn't walked the job, the DocuSketch 360° panoramas
+  saved in the Keystone job's `sketch/` folder (`<Room>__<n>_<floor>.JPG`, plus six cube faces per shot) are the
+  best view of the whole space. Download them, make a contact sheet, and crop the panoramas where detail is
+  needed. Work scope questions out from these and the CompanyCam photos (mitigation's annotated measurements
+  included) before asking Hunter; ask only what the photos can't answer.
+- Downloaded DocuSketch 360 photos come as six cube faces per shot (`f/b/l/r/u/d` jpgs). The `d` face shows the
+  floor (carpet, pad, tack strip); `f/b/l/r` show the walls. Leave out frames with occupants when picking photos.
+- The **claim number** is often written on a notebook or the whiteboard in a CompanyCam photo: search the
+  project's photos' AI descriptions for "claim" before asking.
 - **Photos**: for a zip or several images, run `python scripts/photo_sheets.py photos.zip --out photos/` and view
   the contact sheets. Open single `photo_###.jpg` files only where you need detail. Note what the photos show
   that matters for scope: materials, damage extent, texture, trim profile, cabinets, flooring type.
@@ -194,7 +234,7 @@ case (a 20' x 20' two-car garage, baseboard at the vanity/toilet only) and flag 
   at the old one before. When the linked project's dates don't fit the date of loss, use the newer project and
   say so.
 - **Notes**: the estimator's notes say which rooms are affected and what's being done. They win over
-  assumptions.
+  assumptions. Notes often arrive mid-task ("the homeowner also wants a price for..."); fold them in as options.
 - **Walk transcript** (`notes/walks/<date> walk.md`, Hunter's recorded job walk with the customer): read the whole
   transcript, not only its summary, on every new job and every revision after a walk. Pull out every damaged
   item or condition said out loud, including offhand ones repeated in passing ("the bottom plate is out", "that's
@@ -227,7 +267,8 @@ out of date, say so in your summary to Hunter. When two wordings exist for
 the same work, pick the one on the list. Items with neither get a realistic price and
 `price_source: "estimated"`. The user needs to check those, so they are flagged in the PDF and the summary.
 `python scripts/price_lookup.py --components <words>` shows material / equipment / labor component costs, for
-pricing a bid item or explaining a price. When Xactimate's trade summary is loaded, the lookup also shows each list
+pricing a bid item or explaining a price. Run the lookups in one Bash loop and filter the output; the full
+output of twenty lookups is too long to read. When Xactimate's trade summary is loaded, the lookup also shows each list
 item's labor hours and material cost per unit: use them to build a price for work that isn't on the list (labor hours
 x the matching labor rate from `--components`, plus material), to sanity-check a quantity of labor, and to explain
 to an adjuster what a line covers.
@@ -295,6 +336,24 @@ shows none.
   no break), never just a patch. State in the line-item note which walls are counted and why.
 - **Flooring**: when flooring is replaced, replace all continuous flooring of that material on that level in
   the base scope, not as an option. Don't scope flooring at all when the photos/notes show it wasn't affected.
+  A different carpet (color or style) on the stairs or in another room is a break, not continuous flooring.
+  **The insurance Xactimate always carries the full continuous run in the base scope** (the adjuster has to
+  say no to it); the line note says the carpet runs continuously with no seam or transition and is replaced
+  through to the next break. When the homeowner asks for the rest of the floor priced separately so they can
+  decide, the customer documents may show that part as an option, but the insurance Xactimate still includes it.
+- **Step edges get matching nosing.** Where new hard flooring (LVP/LVT, laminate, wood) ends at a step down,
+  such as a sunken or raised entry or a landing, use "Stair nosing - for wood flooring" (LF) on every step edge,
+  not a reducer, plus a color-matched nosing for the selected product (the manufacturer's flush stair nose,
+  usually 94" pieces). Price it as a per-piece material upgrade until the supplier quotes it, and name it in the
+  flooring selection. Check the photos for steps on each side of the area.
+- **Garage ceilings**: 5/8" drywall, batt insulation (R-30 unless told otherwise) even when the original was
+  blown-in, tape joint at the perimeter, texture, PVA seal + two coats, detach & reset lights and the opener,
+  contents large room, mask per SF. Leave the overhead door and track in place unless told otherwise, and ask.
+- **Non-insurance extras** the homeowner asks about (pet damage, upgrades) are options on the customer
+  documents and are left out of the insurance Xactimate.
+- **Insulation always gets its labor minimum.** Insulation work on a repair is almost always small, so add
+  "Insulation labor minimum" (`price_lookup.py "insulation labor minimum"`) in the room with the work, worked out
+  as in "Labor minimums" above.
 - **Framing under a flood cut**: when the photos or walk show damaged framing (rusted or loose steel bottom
   track, rusted stud ends, rotted wood bottom plate), price its repair in its own **Framing** trade, in the room
   where it is:
@@ -511,9 +570,16 @@ user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15
 ### Customer-document layout rules
 
 - **Never print the "All amounts include overhead and profit" note** (company.json `amounts_note`) on the
-  Estimate or Agreement. render.py still has the line
-  `story.append(Paragraph(esc(company.get("amounts_note", "")), ...))` in the estimate builder; delete it from
-  the scratch copy before rendering.
+  Estimate or Agreement. render.py no longer prints it; don't add it back.
+- **The Agreement has no half-empty pages.** render.py lets the scope, Material Selections, totals/billing and
+  Waivers sections flow on without page breaks, keeps each section heading on the same page as its first block,
+  and only reserves the photo column on a selection when it has a photo. Don't add `PageBreak()`s back. After
+  rendering, tile all pages (`pdftoppm -r 40 -png`, paste side by side with PIL) and check that no page ends with
+  more than about a quarter of it blank except the last; if one does, tighten the block that got pushed over.
+- **Selections the owner has chosen are priced in, not optional.** Once the owner has picked an upgrade (a
+  product, pad, paneling or paint color change), fold it into the base scope (`option: ""`) under the trade it
+  belongs to and say "included in Agreement Amount" in its selection. Keep `option` sections only for things the
+  owner hasn't decided on yet.
 - **A short estimate goes on one page.** The Job Total & Billing block may sit at the very bottom of page 1:
   use a 0.3" bottom margin with the footer at 0.12", H2 spaceBefore 6 on that heading, 3pt table padding and
   1pt spacers in the exclusions list. Rasterize (`pdftoppm -r 60 -png`) and confirm the page count. An
@@ -597,7 +663,9 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 
 render.py names the documents by the customer's last name: `<Last Name> - Reconstruction Estimate.pdf`,
 `<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`; add
-`<Last Name> - Xactimate Estimate - For Insurance.pdf` when there are options.
+`<Last Name> - Xactimate Estimate - For Insurance.pdf` when there are options. For a commercial customer whose
+name isn't a person's ("Henry Group Management"), set `file_name` in estimate.json ("Henry Group") so the files
+aren't named after the last word.
 
 ### Production handoff (every time the Agreement goes to Homebase for signature)
 
@@ -613,7 +681,7 @@ Homebase documents:
    revision history. The line items, quantities and totals come from the estimate itself.
 3. Upload it to the job: `POST /api/v1/projects/<id>/documents` with `kind=scope`,
    `title=<Last Name> - Production Handoff`, `version=<handoff.version>`, an Idempotency-Key and
-   `X-Acting-User-Email`. Put a copy in the job's Drive folder with the other outputs.
+   `X-Acting-User: Hunter Patterson`. Put a copy in the job's Drive folder with the other outputs.
 
 **Any change after it's sent and resent** (scope, price, selection, schedule note): bump `handoff.version`, add a
 `changes` entry saying what changed, regenerate, and upload it again as the new version, alongside the new
@@ -668,16 +736,19 @@ end"). Standard homeowner body:
 - *Homeowner, insurance status unknown* (the default when nothing says): "Are you running this through
   insurance? If so, send me the claim number and your adjuster's info and I'll get my estimate and photos to them."
 - *Homeowner, insurance claim*: "I've sent the Xactimate version to your adjuster; once they approve it we can
-  get you scheduled. Your deductible is due at signing."
+  get you scheduled. Your deductible is due at signing." Add that supplements can change the number if the
+  adjuster's scope differs.
 - *Homeowner, out of pocket*: "If it looks good, signing the agreement gets you on the calendar." Add one line on
   selections only if the Agreement has allowances.
 - *Optional items*: one sentence naming them and their prices, "not in the total unless you want to add them".
 - *Adjuster*: brief and professional, about 60-90 words. Claim number and loss address in the subject; in the
-  body one or two sentences on anything unusual in the scope (why the walls are included, texture to match) and
+  body one or two sentences on anything unusual in the scope (why the walls are included, why the carpet runs
+  through, texture to match) and
   a request to review or call. No restating line items, never mention markup, and don't name the price list (it
   is already on the Xactimate cover). Attach the Xactimate Estimate **and
   a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
-  adjusters. Homeowner cc only if Hunter says so.
+  adjusters. When the job has options, attach the **For Insurance** Xactimate (homeowner options are not for
+  adjusters). Homeowner cc only if Hunter says so. Only draft it once there is an adjuster contact.
 
 **Selections come before the job moves forward.** Forefront requires the owner's material selections (carpet,
 tile, cabinets, any finish with an allowance) to be in before the Agreement and deposit request go out and
@@ -814,6 +885,98 @@ or deposit in this email. Leave out supplements, markup and anything about payme
 
 When the picks come back, fill `selections`, re-render (`--only agreement`, plus `--only selections` when a
 Material Selection Approval sheet is wanted), and draft the Agreement email.
+
+## 8. Production handoff note (Homebase, for Shannon)
+Whenever an Agreement is put together or revised for a job going ahead, post a short handoff note to the
+job's Homebase feed for Shannon Hoag and her Claude, who run production from it. Do it every time, without
+being asked. Post a fresh note when the scope or selections change later, saying what changed.
+- **How**: `POST https://homebase.forefrontteam.com/api/v1/projects/<job uuid>/notes` with headers
+  `X-Acting-User: Hunter Patterson`, `Idempotency-Key: note-<job#>-handoff-<date>`, `Content-Type:
+  application/json`, and body `{"body": "...", "prefix": "🧮 Estimating hub", "mentions": ["Shannon Hoag"]}`.
+  The proxy supplies the key. Find the job uuid with `GET /api/v1/projects?q=<job#>`. Post the Agreement to
+  the job's Documents first (`POST /projects/<uuid>/documents`, `kind=contract`, a `version` per revision) so
+  the note can point to it.
+- **What goes in it**: only what a production lead couldn't guess from the line items. Plain text with short
+  ALL-CAPS headings and dashes, written to be read by Shannon and parsed by her Claude:
+  - **Price / paperwork**: which document is the contract, with its version, total and deposit. If an
+    insurance estimate differs from what the homeowner signed, which one we're working to and "invoice only the
+    work actually done". Who the owner is, who made the selections, and anything about the customer that
+    shapes decisions (selling the house, tight budget).
+  - **Unusual scope**: anything that departs from a plain remove-and-replace. For example: re-using materials
+    (lifting flooring from one room to patch another, the owner's spare boxes and where they are), items reset
+    rather than replaced (toilets), door swing changes, homeowner-requested items that aren't in the insurance
+    estimate, and rooms that are deliberately left alone.
+  - **Selections**: every finish with brand, product, color, model/SKU, quantity and where it's from, plus the
+    hardware finish.
+  - **Check before ordering**: anything still to be measured or confirmed on site (drain location, vanity-top
+    drilling, base footprint), with what to order for each answer.
+  - **Allowances**: which items are expected to run over and go on a change order.
+- Report the note in one line (job, who was mentioned, the headings).
+
+## 9. Project Handoff email + project brief (Homebase Documents, for Shannon's Claude)
+When the customer has signed and paid and the job goes to production, Hunter sends a **"Project Handoff"**
+email. Each time that happens, whether you draft it or Hunter says it went out, also upload a **project
+brief** to the job's Homebase Documents. Shannon's Claude reads it to catch up on the whole job in one place.
+Do it without being asked.
+- **Handoff email** (Gmail draft only, never send). Use Hunter's wording:
+  - Opening: "Your project is officially set up and ready to move into the next phase. From here, Shannon will
+    be your Project Manager and main point of contact. Shannon will review your contract, get your materials
+    ordered, and handle scheduling. She'll keep you updated on timing as things come together. I've copied her
+    on this email. Feel free to reply directly to her with any questions going forward. Thanks again for
+    trusting us with your project!"
+  - Recipients: to the customer; cc the other owner(s), shannon@forefrontteam.com and kristi@forefrontteam.com;
+    bcc office+<job#>@forefrontteam.com. Use `includeSignature: true`.
+  - Attach the **signed** agreement. It's the `kind=contract` document created by "Homebase" after signing; the
+    last page shows the signature. Get it with `GET /api/v1/documents/<id>`.
+  - Check Sent mail first, so a handoff isn't drafted twice.
+- **Project brief**: upload to `POST /api/v1/projects/<uuid>/documents` with `kind=report`, title
+  "<Last name> <job#> - Project Brief (for production)", and an `Idempotency-Key`.
+  - Homebase refuses .md files. Write the brief in Markdown but upload it as **.txt** (`text/plain`).
+  - Before writing, read the job's Homebase notes, the documents list, the email threads with the customer and
+    the final estimate JSON. Check every fact against them.
+  - Sections:
+    - **TL;DR**: the signed contract version, total and deposit, and that earlier versions are superseded. The
+      cause of loss and the rooms affected. The customer's goal and constraints (selling, budget, deadline).
+      Contacts and roles. Carrier and claim number, and whether the owner is going ahead before approval.
+    - **How we got here**: a dated timeline table covering the walk, each estimate sent, selections, every
+      revision and why it changed, signature and deposit, and the handoff.
+    - **Two estimates, don't mix them up** (when there's an insurance estimate): both totals, what each
+      includes, which items are homeowner-only, ITEL status, and "invoice only the work actually done".
+    - **Scope as signed**: by area, with the unusual items called out, then every selection (brand, product,
+      SKU, quantity, allowance) and the hardware finish.
+    - **Check before ordering / scheduling**: numbered list. Include mismatches inside the signed paperwork,
+      such as stale wording left from an earlier version or a line-item size that differs from the selected
+      product, and say which one wins.
+    - **Where to find things**: Homebase documents and notes by title, and the email thread subjects.
+- After uploading, report the document title and id in one line.
+
+## 10. Handover lives in Homebase
+
+**Handover lives in Homebase.** Everything left for whoever picks the job up next (production, Kristi,
+Shannon, another person's Claude) goes on the job in Homebase, never in CompanyCam, a local file or a chat reply
+alone. Homebase's API is at `https://homebase.forefrontteam.com/api/v1` (`GET /api/v1/docs` is the reference;
+the session's proxy adds the key, so send `X-Acting-User: Hunter Patterson` and an
+`Idempotency-Key` on every write). Find the job with `GET /projects?q=<job#>` and use its `id`. On a job someone
+else worked, read its notes, documents, orders and budget before changing anything.
+- **Files go in the job's Documents section.** Upload every finished document there when it is made:
+  `POST /projects/:id/documents` as multipart with `file`, `title` and `kind` (`contract` for the Agreement,
+  `estimate` for the Estimate and Xactimate, `report` for a photo report, `scope` for scope notes). Emails
+  bcc'd to the log address only file their attachments once they are sent, so a draft does not count.
+- **Scope notes go in the job's notes.** `POST /projects/:id/notes` with `prefix: "📐 Estimating handover"`.
+  Write it to be read cold: the agreed price and how it was reached, the scope room by room including what was
+  removed and why, the owner's selections, sub quotes and what was decided, the orders and budget, open risks,
+  and the remaining steps. Add a one-line dated update with `POST /projects/:id/hold-notes` while the job is in
+  Proposal Submitted.
+- **Work orders and purchase orders.** Read `GET /projects/:id/orders` and `/budget` first: production often has
+  drafts from the first estimate, and those are revised (`PUT /orders/:orderId/lines`,
+  `PATCH /orders/:orderId/details`), not duplicated. Where none exist, raise one draft per sub with
+  `POST /projects/:id/orders` (`work_order` for a sub's labor and the materials the sub buys, `purchase_order`
+  for materials Forefront buys). Leave `vendorAccountId` null: Kristi and Shannon assign contractors, so name
+  any sub who quoted in the order notes instead. Every line carries its quantity, rate and a `details` note
+  with the measurement, finish, sequence and anything the sub must not do. Point lines at the budget line for
+  their trade and keep the budget lines in step with the orders. Put away (`POST /orders/:orderId/delete`) an
+  order the final scope no longer needs and say so in the notes. Never send an order, and never use
+  `acceptance/send` (it emails the customer and raises a QuickBooks invoice) unless the estimator says to.
 
 ## Company details
 
