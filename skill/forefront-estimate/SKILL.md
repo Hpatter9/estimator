@@ -74,6 +74,15 @@ hub, the job folder's `estimate/` directory).
   without trying the browser. CompanyCam projects usually include **before-loss photos** (furnished rooms);
   those settle the original finishes: flooring type and color, closet door style, wall texture, ceiling texture,
   mirrors, tub surround. Prefer what they show over guesses from post-demo photos.
+  **Picking the right CompanyCam project**: projects are created on the mitigation side, so the number at the
+  front of the name ("3288 - Henry Group Management - 15352 E Ida Dr - Centennial - WTR 12-26") is the
+  **mitigation** job number. It will not match the reconstruction job number in Homebase/Keystone (#3294 there),
+  and that's expected, not a typo. Don't flag it, and never use it for the `office+<job#>` Bcc. Match the project
+  by address and loss instead: the suffix (`WTR 12-26`) is the loss type and month-year, so pick the project
+  whose suffix matches the job's date of loss. An address can have older projects from earlier losses (an
+  August "Henry Group - 15352 E Ida Dr - WTR" with no number), and Keystone's `companycamProjectId` has pointed
+  at the old one before. When the linked project's dates don't fit the date of loss, use the newer project and
+  say so.
 - **Notes**: the estimator's notes say which rooms are affected and what's being done. They win over
   assumptions.
 - **Walk transcript** (`notes/walks/<date> walk.md`, Hunter's recorded job walk with the customer): read the whole
@@ -454,7 +463,8 @@ Without an estimate.json, put `customer`, `address` and the rest straight in pic
 the report is about one thing ("Photo Report - Furnace and Water Heater") and leave the claim number off a
 report that goes to a subcontractor.
 
-**Photos from CompanyCam** (CompanyCam connector): find the job with `search_projects`, list its photos
+**Photos from CompanyCam** (CompanyCam connector): find the job with `search_projects` by street address (not
+job number: CompanyCam uses the mitigation job number; see "Picking the right CompanyCam project"), list its photos
 with `list_project_photos`, and scan them with `view_photos` at `variant: "thumbnail"` (10 per call;
 photos usually have no descriptions, so they have to be looked at). Then call `view_photos` with
 `variant: "original"` on the picks: each image is saved to a local file whose path is in the result, and
