@@ -56,7 +56,10 @@ repo only when Hunter asks to change the skill itself.
   (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
   gives a different height, pass `--height "Kitchen=9"`. Its "Room notes" lines are what Hunter typed on a room in the
   app (damage, materials, what's being replaced): use them with the walk transcript, and ask when they leave something
-  open. The matching `room-scan-....png` is the floor plan with
+  open. Curved walls are measured along the curve, and a wall with a sloped or vaulted top counts its real area.
+  Stairs, railings and anything else the scanner can't see are listed under the room as Hunter added them (steps,
+  width and rise; railing LF, baluster count and height): use those counts for the stairs and railing lines, and ask
+  when stairs or a railing show in the photos or transcript but not in the scan. The matching `room-scan-....png` is the floor plan with
   every wall's length: use it as the job's sketch page (`sketches`). Rooms that weren't scanned still come from the
   DocuSketch floor plans below.
 - **Measurements (DocuSketch floor plans)**: DocuSketch's .ESX is encrypted and can't be read, so don't open or ask

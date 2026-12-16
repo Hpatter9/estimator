@@ -209,6 +209,25 @@ def test_read_scan_turns_an_iphone_scan_into_room_numbers(tmp_path):
     assert bed["notes"].startswith("Water damage") and bath["notes"] == ""
 
 
+def test_read_scan_curved_walls_stairs_and_railings(tmp_path):
+    """A curved wall, a vaulted wall's own area, stairs the scanner saw and a railing added by hand all come through."""
+    scan = {"app": "Keystone Scan", "jobNumber": 9001, "jobName": "Sample", "rooms": [{
+        "name": "Entry", "ceilingHeightFt": 8, "floorAreaSF": 100, "perimeterLF": 40,
+        "walls": [{"lengthFt": 12, "heightFt": 8}, {"lengthFt": 10, "heightFt": 8, "curved": True, "radiusFt": 6.5},
+                  {"lengthFt": 10, "heightFt": 8, "areaSF": 100}, {"lengthFt": 8, "heightFt": 8}],
+        "objects": [{"kind": "stairs", "widthFt": 3, "depthFt": 10, "heightFt": 8.1, "steps": 13}],
+        "extras": [{"id": "x", "kind": "railing", "lengthFt": 14.5, "count": 32, "heightFt": 3, "note": "oak, iron balusters"}],
+    }]}
+    f = tmp_path / "room-scan-9001.json"
+    f.write_text(json.dumps(scan))
+    out = run("read_scan.py", f, "--json", tmp_path / "rooms.json")
+    room = json.loads((tmp_path / "rooms.json").read_text())[0]
+    assert room["wall_sf"] == 12 * 8 + 10 * 8 + 100 + 8 * 8  # the vaulted wall counts its own 100 SF
+    assert "about 13 steps" in out and "curved wall 10' 0\" along the curve (radius 6' 6\")" in out
+    assert "railing: 14' 6\" long, 32 balusters, 3' 0\" tall (oak, iron balusters)" in out
+    assert room["extras"] == [{"kind": "railing", "lengthFt": 14.5, "count": 32, "heightFt": 3, "note": "oak, iron balusters"}]
+
+
 def test_price_book_tracks_rising_prices():
     """Recent prices win over the all-time median, and an item not charged in a year is raised by the yearly trend."""
     from datetime import date
