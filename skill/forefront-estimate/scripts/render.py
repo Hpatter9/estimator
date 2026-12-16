@@ -31,7 +31,7 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image, KeepTogether, PageBreak, PageTemplate,
+from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, Image, KeepTogether, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 
 HERE = Path(__file__).resolve().parent
@@ -46,7 +46,7 @@ RULE = colors.HexColor("#c9d2dc")
 SKY = colors.HexColor("#4a90c2")
 LIGHT = colors.HexColor("#d5dde6")
 
-TRADE_ORDER = ["Demolition & General Conditions", "Insulation", "Drywall", "Cabinetry & Vanities",
+TRADE_ORDER = ["Demolition & General Conditions", "Insulation & Drywall", "Insulation", "Drywall", "Cabinetry & Vanities",
                "Plumbing / Shower", "Plumbing", "Electrical", "Flooring", "Finish Carpentry / Trim", "Appliances",
                "Painting", "Customer Selections"]
 
@@ -328,61 +328,161 @@ def exclusions(company: dict, word: str, agreement: bool) -> list:
 
 # ---------------------------------------------------------------- Reconstruction Estimate
 
+def _grid(rows, widths, extra=(), header=True):
+    t = Table(rows, colWidths=widths)
+    st = [("FONT", (0, 0), (-1, -1), "Helvetica", 8.5), ("TEXTCOLOR", (0, 0), (-1, -1), INK),
+          ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 4),
+          ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("LINEBELOW", (0, 0), (-1, -1), 0.5, RULE),
+          ("ALIGN", (1, 0), (-1, -1), "RIGHT")]
+    if header:
+        st += [("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 7.5), ("TEXTCOLOR", (0, 0), (-1, 0), MUTED)]
+    t.setStyle(TableStyle(st + list(extra)))
+    return t
+
+
+def _box(flows, width=WIDTH, pad=8):
+    t = Table([[flows]], colWidths=[width])
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PALE), ("LEFTPADDING", (0, 0), (-1, -1), pad),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), pad), ("TOPPADDING", (0, 0), (-1, -1), pad),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), pad)]))
+    return t
+
+
+def _side_by_side(boxes, gap=12):
+    w = (WIDTH - gap * (len(boxes) - 1)) / len(boxes)
+    cells, widths = [], []
+    for n, (cap, lines) in enumerate(boxes):
+        if n:
+            cells.append("")
+            widths.append(gap)
+        cells.append(_box([Paragraph(esc(cap).upper(), S("cap", fontName="Helvetica-Bold", fontSize=7, textColor=MUTED)),
+                           Spacer(1, 2)] + [Bullet(esc(x)) for x in lines], width=w))
+        widths.append(w)
+    t = Table([cells], colWidths=widths)
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0)]))
+    return t
+
+
+PACK_COLORS = [NAVY, SKY, SKY, SKY, colors.HexColor("#2f7d4f")]
+
+
 def render_estimate(job: Job, company: dict, path: Path):
+    """"Pick your package" layout: price boxes with payments up front, what each package covers, price by trade,
+    do-it-yourself credits, what the owner supplies, timeline, then the work by trade and the exclusions."""
     d, scopes = job.d, job.scopes()
-    has_options = len(scopes) > 1
+    base, opts = scopes[0], scopes[1:]
+    billing = company.get("billing", [])
+    pcts = [b["pct"] for b in billing]
     numbers = d.get("estimate_numbers") or ([d["estimate_number"]] if d.get("estimate_number") else [])
     job_lines = (f"Estimate: {esc(', '.join(numbers))}<br/>" if numbers else "") + \
         f"Estimator: {esc(d.get('estimator') or company.get('estimator', ''))}<br/>" \
         f"Date: {job.date.month}/{job.date.day}/{job.date.year}"
     story = info_block([("Property", address_html(d.get("address"))), ("Customer", esc(d.get("customer"))),
                         ("Job", job_lines)], NAVY)
-    if d.get("intro"):
-        story += [callout(esc(d["intro"])), Spacer(1, 6)]
-    combined = r2(sum(s["total"] for s in scopes))
-    names = " and ".join(s["option"] for s in scopes[1:])
-    if has_options:
-        rows = [("Base Scope", money(scopes[0]["total"])), ("Total Job Price (Base Scope)", money(scopes[0]["total"]))]
-        rows += [(f"Optional: {s['option']}", money(s["total"])) for s in scopes[1:]]
-        rows.append((f"Total Job Price with Optional {names}", money(combined)))
-        story += [Paragraph("Cost Summary", H2),
-                  money_table(rows, total_rows=[1, len(rows) - 1], italic_rows=range(2, len(rows) - 1),
-                              plain_rows=[0, *range(2, len(rows) - 1)])]
-    for scope in scopes:
-        story += scope_flowables(scope, has_options, agreement=False)
-    story += exclusions(company, "estimate", agreement=False)
 
-    billing = company.get("billing", [])
-    pcts = [b["pct"] for b in billing]
-    tail = [Paragraph("Job Total &amp; Billing", H2)]
-    if has_options:
-        head = ["", "Total"] + [f"{b['short']} ({b['pct']:g}%)" for b in billing]
-        rows = [("Total Job Price (Base Scope)", scopes[0]["total"], True)]
-        rows += [(f"Optional: {s['option']}, if accepted", s["total"], False) for s in scopes[1:]]
-        rows.append((f"Total Job Price with Optional {names}", combined, True))
-        data = [[Paragraph(f"<b>{esc(h)}</b>", S("bh", fontSize=6.5, textColor=MUTED, alignment=TA_RIGHT)) for h in head]]
-        for label, total, strong in rows:
-            sz = 10 if strong else 7.5
-            cell = S("bc", fontSize=sz, leading=sz + 3, alignment=TA_RIGHT, fontName="Helvetica-Bold" if strong else "Helvetica")
-            data.append([Paragraph(esc(label), S("bl", fontSize=sz, leading=sz + 3, fontName="Helvetica-Bold" if strong else "Helvetica")),
-                         Paragraph(money(total), S("bt", fontSize=sz, leading=sz + 3, fontName="Helvetica-Bold", alignment=TA_RIGHT))]
-                        + [Paragraph(money(v), cell) for v in payments(total, pcts)])
-        widths = [WIDTH * 0.34, WIDTH * 0.14] + [WIDTH * 0.52 / len(billing)] * len(billing)
-        t = Table(data, colWidths=widths)
-        t.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 1.2, NAVY), ("LINEBELOW", (0, 1), (-1, -2), 0.6, RULE),
-                               ("LINEBELOW", (0, -1), (-1, -1), 1.2, NAVY), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                               ("TOPPADDING", (0, 1), (-1, -1), 7), ("BOTTOMPADDING", (0, 1), (-1, -1), 7)]))
-        tail += [t, Paragraph(f"Payment for the Base Scope, and for the optional {esc(names.lower())} if accepted, is "
-                              "Owner’s responsibility per the schedule above.", S("p", fontSize=7.5, textColor=MUTED, spaceBefore=6))]
+    # packages: base, base + each option (when there are two or three), everything
+    if not opts:
+        packs = [("Total Job Price", [base])]
     else:
-        total = scopes[0]["total"]
-        rows = [("Total Job Price", money(total))] + [(f"{b['label']} ({b['pct']:g}%)", money(v))
-                                                     for b, v in zip(billing, payments(total, pcts))]
-        tail += [money_table(rows, total_rows=[0], plain_rows=range(1, len(rows))),
-                 Paragraph("Payment for the full Total Job Price is Owner’s responsibility per the schedule above.",
-                           S("p", fontSize=7.5, textColor=MUTED, spaceBefore=6))]
-    tail += [Spacer(1, 6), Paragraph(esc(company.get("license_line", "")), BODY_S)]
-    story.append(KeepTogether(tail))
+        packs = [("Base", [base])]
+        if len(opts) > 1 and len(opts) <= 3:
+            packs += [(f"Base + {o['option']}", [base, o]) for o in opts]
+        packs.append(("Everything" if len(opts) > 1 else f"Base + {opts[0]['option']}", scopes))
+    if opts:
+        story += [Paragraph("Pick your package", H2),
+                  Paragraph("Every package includes the full base scope. Tell us which one you want and we will build "
+                            "the agreement from it.", BODY_S), Spacer(1, 6)]
+    cw = WIDTH / len(packs)
+    white = dict(textColor=colors.white)
+    cells = []
+    for name, ss in packs:
+        tot = r2(sum(s["total"] for s in ss))
+        inner = [Paragraph(f"<b>{esc(name)}</b>", S("pn", fontSize=8.5, leading=10.5, **white)), Spacer(1, 4),
+                 Paragraph(f"<b>{money(tot)}</b>", S("pt", fontSize=16 if len(packs) > 2 else 20, leading=22, **white)),
+                 Spacer(1, 6)]
+        for b, amt in zip(billing, payments(tot, pcts)):
+            inner += [Paragraph(f"<font color='#cfe0ee'>{esc(b['short'])} ({b['pct']:g}%)</font><br/><b>{money(amt)}</b>",
+                                S("pp", fontSize=7.5, leading=9.5, **white)), Spacer(1, 3)]
+        cells.append(inner)
+    t = Table([cells], colWidths=[cw] * len(packs))
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                           ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                           ("LINEAFTER", (0, 0), (-2, -1), 3, colors.white)]
+                          + [("BACKGROUND", (n, 0), (n, 0), PACK_COLORS[-1] if n and n == len(packs) - 1 and len(packs) > 2
+                              else PACK_COLORS[min(n, 1)]) for n in range(len(packs))]))
+    story.append(t)
+
+    # what's in each package
+    if opts:
+        story.append(Paragraph("What's in each package", H2))
+        areas = d.get("areas") or [{"name": s["areas"] or s["title"], "option": s["option"]} for s in scopes]
+        fc = 2.3 * inch
+        yes = S("mk", fontSize=8.5, alignment=1)
+        rows = [[""] + [Paragraph(f"<b>{esc(n.replace('Base + ', '+ '))}</b>", S("ph", fontSize=7, textColor=MUTED, alignment=1))
+                        for n, _ in packs]]
+        for a in areas:
+            rows.append([Paragraph(esc(a["name"]), BODY_S)] + [
+                Paragraph("<font color='#2f7d4f'><b>Yes</b></font>" if a.get("option", "") in {s["option"] for s in ss}
+                          else "<font color='#c9d2dc'>&mdash;</font>", yes) for _, ss in packs])
+        story.append(_grid(rows, [fc] + [(WIDTH - fc) / len(packs)] * len(packs)))
+
+        story.append(Paragraph("Price by trade", H2))
+        trades = sorted({t["name"] for s in scopes for t in s["trades"]}, key=trade_key)
+        cols = [("Base", base)] + [(o["option"], o) for o in opts]
+        tw = min(1.3 * inch, (WIDTH - 2.2 * inch) / len(cols))
+        rows = [[Paragraph("<b>TRADE</b>", S("th", fontSize=7, textColor=MUTED))] +
+                [Paragraph(f"<b>{esc(n.upper())}</b>", S("th2", fontSize=7, textColor=MUTED, alignment=TA_RIGHT)) for n, _ in cols]]
+        for tr in trades:
+            rows.append([tr] + [next((money(t["total"]) for t in s["trades"] if t["name"] == tr), "") for _, s in cols])
+        rows.append(["Total"] + [money(s["total"]) for _, s in cols])
+        story.append(_grid(rows, [WIDTH - tw * len(cols)] + [tw] * len(cols),
+                           [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)]))
+
+    # do-it-yourself credits: items flagged "owner_can_do": "<label>"
+    diy = defaultdict(float)
+    for _, i in job.items(""):
+        if i.get("owner_can_do"):
+            diy[i["owner_can_do"]] += job.line_total(i) * (1 + job.markup / 100)
+    if diy:
+        rows = [["IF YOU HANDLE IT YOURSELF", "YOU SAVE"]] + [[k, money(r2(v))] for k, v in diy.items()]
+        rows.append(["If you handle all of them", money(r2(sum(r2(v) for v in diy.values())))])
+        story.append(KeepTogether([
+            Paragraph("Items you can handle yourself", H2),
+            Paragraph("These are in the prices above. Any you would rather do yourself, detach before we start and "
+                      "reset when we finish, and we take them off the estimate.", BODY_S), Spacer(1, 4),
+            _grid(rows, [WIDTH - 1.4 * inch, 1.4 * inch],
+                  [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)])]))
+
+    boxes = []
+    if d.get("owner_supplied"):
+        boxes.append(("You supply", d["owner_supplied"]))
+    tl = d.get("timeline") or {}
+    if tl:
+        boxes.append(("Timeline", [x for x in (tl.get("lead") and f"Start: {tl['lead']}",
+                                               tl.get("duration") and f"On site: {tl['duration']}") if x]))
+    if boxes:
+        story += [Spacer(1, 10), _side_by_side(boxes)]
+
+    # the work, by trade
+    for s in scopes:
+        story.append(CondPageBreak(2 * inch))
+        story.append(Paragraph(("The work \u2014 " + (f"Option: {s['option']}" if s["option"] else "Base scope"))
+                               if opts else "The work", H2))
+        if s["option"] and s["areas"]:
+            story.append(Paragraph(esc(s["areas"].rstrip(".")) + ". " + esc(s["description"] or
+                         "Optional add-on, priced separately and only included if you choose it."), NOTE))
+        for t in s["trades"]:
+            block = [Paragraph(f"<b>{esc(t['name'])}</b> <font color='#7b8794'>&middot; {money(t['total'])}</font>",
+                               S("tn", fontSize=9.5, leading=12, spaceBefore=6))]
+            block += [Bullet(esc(b)) for b in t["bullets"]]
+            if t["note"]:
+                block += [Spacer(1, 2), Paragraph(esc(t["note"]), NOTE)]
+            story.append(KeepTogether(block + [Spacer(1, 3)]))
+    story += exclusions(company, "estimate", agreement=False)
+    story += [Spacer(1, 6), Paragraph("Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
+                                      + ".", SMALL),
+              Paragraph(esc(company.get("license_line", "")), SMALL)]
     make_doc(path, "Reconstruction Estimate", company).build(story)
     return scopes
 

@@ -6,7 +6,8 @@ knowing Xactimate.
 
 ## Trades, in print order
 
-Demolition & General Conditions · Insulation · Drywall · Cabinetry & Vanities · Plumbing / Shower (or just
+Demolition & General Conditions · Insulation & Drywall (one trade; just "Drywall" when there is no
+insulation) · Cabinetry & Vanities · Plumbing / Shower (or just
 "Plumbing" when there is no shower or tub work) · Electrical · Flooring (name the material when there's one:
 "Flooring — Luxury Vinyl Plank", "Flooring — Carpet"; two materials = two trades) · Finish Carpentry / Trim ·
 Appliances · Painting · Customer Selections (Agreements only, for materials the customer picked)
@@ -17,7 +18,8 @@ Assign every line item to exactly one trade, where a homeowner would expect it, 
 - casing, doors, door knobs, baseboard, quarter round, shelving, trim boards → Finish Carpentry / Trim
 - haul debris, final cleaning, supervision, contents moving/protection, dust containment, labor minimums
   that aren't clearly one trade → Demolition & General Conditions
-- masking for drywall → Drywall; masking/protection for painting → Painting
+- insulation, its labor minimum, and all drywall work → Insulation & Drywall (or Drywall when there is no insulation)
+- masking for drywall → Drywall (or Insulation & Drywall); masking/protection for painting → Painting
 - floor prep, underlayment, transitions, stair nosing → the matching Flooring trade
 
 ## Bullets
@@ -35,7 +37,7 @@ Assign every line item to exactly one trade, where a homeowner would expect it, 
 
 Standard notes, used word for word:
 - Demolition & General Conditions: "Construction cleaning is a general cleanup of the work areas done daily as work progresses. It is not a deep clean."
-- Drywall: "Texture is matched to blend with the existing surface. An exact match is not always achievable on a repair, and there can be some variation between new and existing texture."
+- Drywall / Insulation & Drywall: "Texture is matched to blend with the existing surface. An exact match is not always achievable on a repair, and there can be some variation between new and existing texture."
 - Plumbing: "Supply lines are replaced when they are disturbed so old seals don't dry out and leak later." (add "and angle stops" when those are replaced too)
 - Flooring (Agreement): "Installed per manufacturer instructions, including requirements at vanities and fixed objects."
 - Customer Selections: "Materials as documented in the Material Selections section of this Agreement."

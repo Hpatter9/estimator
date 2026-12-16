@@ -7,7 +7,7 @@ description: "Forefront Building + Restoration's estimating workflow. Drafts rec
 
 Turn a job into Forefront's documents:
 
-- **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
+- **Reconstruction Estimate**: the customer summary in a "pick your package" layout: price boxes with the 50/40/10 payments for the base and each package, what each package covers, a price-by-trade table, optional do-it-yourself credits, what the owner supplies, the timeline, then the work by trade with plain-English bullets and the exclusions.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
 - **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead, for the adjuster (step 6).
@@ -119,6 +119,10 @@ an adjuster (reason or measurement), not as reminders to yourself.
 - **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
   strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
   relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
+- **Labor minimums — always account for them.** When a trade's work is small enough that its labor falls
+  under the Xactimate labor minimum (a little batt insulation, one outlet, a single fixture), add that trade's
+  labor minimum line (`price_lookup.py "<trade> labor minimum"`) in the room with the work. Insulation always
+  gets one ("Insulation labor minimum"), since insulation work on a repair is almost always small.
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
