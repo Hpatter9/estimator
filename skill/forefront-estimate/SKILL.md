@@ -15,10 +15,10 @@ Turn a job into Forefront's documents:
 - **Xactimate entry sheet**: room, section, CAT / SEL / ACT / CALC per line, for when Hunter types the estimate into
   Xactimate himself (step 4).
 - **Send-off email**: a Gmail draft in Hunter's voice, with the right PDF attached and the job's log address bcc'd (step 6).
+- **Selections email**: once the price is agreed, a Gmail draft telling the homeowner what to pick and the budget per square foot for each (step 7). The Agreement is not sent until those picks are in.
 
 Everything runs with the scripts in `scripts/` (Python + reportlab, already in the sandbox). Work in a scratch
-folder and save finished files to the outputs folder (`/mnt/user-data/outputs` on claude.ai; in the Forefront
-hub, the job folder's `estimate/` directory).
+folder and save finished files to the outputs folder (`/mnt/user-data/outputs` on claude.ai).
 
 ## Pick the path
 
@@ -38,6 +38,90 @@ hub, the job folder's `estimate/` directory).
   smaller quantities: his numbers came from being on site. List what you changed in the report.
 - **Revise**: change the existing estimate.json and re-run step 4. Don't start over. If the user only needs one
   document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render all three.
+
+## 0. Pull the job's sketch and photos yourself
+
+Don't ask Hunter to download and upload anything that can be fetched. Do both of these first, in this order,
+and say in one line what came back (e.g. "DocuSketch: 1 floor, 6 scan positions. CompanyCam: 23 photos.").
+
+### DocuSketch (built-in browser)
+
+DocuSketch has no API or connector; the export is pulled through the **built-in browser** (the
+`mcp__remote-devices__Claude_Browser__*` tools when the session is linked to Hunter's computer; load them all with
+one ToolSearch on that prefix, and read the `built-in-browser` skill first).
+
+1. `preview_start` with `https://app.docusketch.com`. If it answers that the site isn't allowed yet, call
+   `request_access` for `https://app.docusketch.com` with scope `site`, then retry.
+2. `get_page_text`. If it's the sign-in page, tell Hunter to sign in in the browser pane (never type credentials)
+   and wait for "done". The sign-in persists, so this is a one-time step.
+3. The Projects list (`/portal-cc/projects`) shows each project card with ID, name, floors, rooms, 360° image
+   count and the buttons `Download sketch`, `Generate report`, `Download`, `Share`. Projects are usually named by
+   last name only ("Williams"), sometimes `Name - address - city - Recon`. Find the card by name; if it isn't on
+   page 1, use the page controls or the search box.
+4. Trigger the downloads with `javascript_tool` so the click lands on the right card (every card has identical
+   button labels, so `find` refs are ambiguous). Pattern:
+   ```js
+   // hook downloads so we can see what fired
+   window.__cap=[]; const oo=XMLHttpRequest.prototype.open;
+   XMLHttpRequest.prototype.open=function(m,u){window.__cap.push({m,u:String(u)});return oo.apply(this,arguments)};
+   const oc=URL.createObjectURL; URL.createObjectURL=function(b){window.__cap.push({blob:b.size,type:b.type});return oc.apply(this,arguments)};
+   // click "Download sketch" on the card that contains the project ID
+   const b=[...document.querySelectorAll('button')].filter(x=>x.textContent.trim()==='Download sketch')
+     .find(x=>{let c=x;for(let i=0;i<10&&c;i++){if(c.textContent.includes('<PROJECT ID>'))return true;c=c.parentElement}return false});
+   b.click(); await new Promise(r=>setTimeout(r,4000)); window.__cap
+   ```
+   `Download sketch` downloads the sketches zip directly (an XHR to `.../sketch/order/<id>/get/sketches/pdf`, then
+   a ~100–400 KB `application/octet-stream` blob). Then click the card's `Download` button the same way: a
+   dialog opens with **Sketches** (Download all / Sketches / Sketches with measurements / Verisk (Xactimate)
+   sketches), **Images** (Download all / 360° images / Cubic images), Scoping, Reports and Comments. Click
+   **Images → Download all** (screenshot the dialog and click the link to the right of the "Images" heading);
+   it fires `.../tour/<id>/images/all` and a zip of 20–70 MB. Wait ~6 s and check `window.__cap` for the blob.
+5. The browser saves to Hunter's Downloads folder, not the workspace. Call `get_device_info`, request
+   `~/Downloads` with `device_request_folder_access` (one request, reason "pick up the DocuSketch export"), then
+   `device_list_dir` and `device_stage_files` on:
+   - `Tour_<projectId>_Order_<orderId>_all_sketches<digits>.zip` (take the newest one; repeated clicks make
+     duplicates with different digits)
+   - `<projectId>_<Project name>_all_images.zip`
+   They land under `/mnt/user-data/uploads/Downloads/`. Extract each zip into its own empty folder.
+6. What's inside:
+   - sketches zip: `<id>v2.ESX`, `common_<floor>.png/jpg`, `measurements_<floor>.png/jpg` (room name + L x W),
+     `image_wall_measurements_<floor>.png/jpg` (every wall length, doors and windows). The ESX is normally the
+     **encrypted** kind, so expect `read_esx.py` to say "no sketch found" and take measurements from the two plan
+     images (see step 1). DocuSketch labels rooms by the scan-position name ("Master Bed", "Master Bed #2"...
+     even when #4 is the bathroom and #5 is the hall), so rename rooms by what the photos show.
+   - images zip: one equirectangular 360° JPG per scan position at the top level (`<Room> <floor>.JPG`,
+     ~5 MB each) and six cube faces per position under `<floor>/<Room>/`. Downsize the panos to ~1600x800
+     with PIL and view every one; they are the fastest way to see finishes, damage extent and what was pulled.
+7. A DocuSketch share link (`app.docusketch.com/player/...`) is only the 360° viewer; use the project in the
+   Projects list instead.
+
+If the built-in browser isn't available (session not linked to his computer, or the tools can't reach the
+desktop app), say so in one line and ask for the two zips.
+
+### CompanyCam (connector)
+
+Use the **CompanyCam connector** (`mcp__CompanyCam__*`), not the browser. Projects are named
+`<job#> - <Last name> - <street> - <city> - <type>` (e.g. `3234 - Williams - 20021 E 48th Place - Denver - Recon`).
+
+1. `search_projects` with the house number or job number (a last name like "Williams" matches dozens of unrelated
+   projects and the result is huge). Note the project `id` and `photo_count`. Also look for a sibling mitigation
+   project at the same address (`- WTR`, `- MIT`, `- Mold`): its photos show the pre-demo finishes. `photo_count`
+   can read 0 right after a job is created; if it does, re-check before concluding there are no photos, and
+   `list_projects` (newest first) shows the current counts.
+2. `list_project_photos` with the project id. The result is large (3 KB per photo); when it's saved to a file
+   instead of returned, parse it with Python and keep only `id`, `captured_at`, `creator_name`, `description` and
+   the `web` URI per photo.
+3. `view_photos` in batches of 10 ids (`variant: "web"`) and look at every photo. Note for the scope: what was
+   removed (carpet strips, toe kick, baseboard, drywall cuts), materials and profiles, and anything the notes
+   don't mention (dog damage, a different carpet on the stairs). Keep the photo ids: the adjuster photo report in
+   step 6 is built from them.
+4. Gallery links (`app.companycam.com/galleries/...`) still work in the browser when the connector isn't
+   present: open the link, click a thumbnail, step through the lightbox. Never report that a link couldn't be
+   used without trying.
+
+What the photos can't show (a garage ceiling that wasn't scanned, baseboard quantities) is asked for in one
+AskUserQuestion before pricing, since those answers move the number most. If Hunter is away, assume the typical
+case (a 20' x 20' two-car garage, baseboard at the vanity/toilet only) and flag it.
 
 ## 1. Read the inputs
 
@@ -88,8 +172,6 @@ hub, the job folder's `estimate/` directory).
   a unit price. It arrives by email from the adjuster or ITEL; Keystone saves it in the job's `files/ITEL/` with a
   summary next to it. Read every ITEL report on the job before pricing, and use each one only for the material and
   rooms it covers (see "ITEL pricing" in step 2).
-- A DocuSketch share link (`app.docusketch.com/player/...`) is a 360° viewer. Its photos usually can't be
-  read from the link, so ask for the downloaded photos or photo report instead.
 - **Xactimate price list (.PLX)**: encrypted by Xactware and can't be read. Prices come from
   `references/xactimate_prices.csv` instead, which is imported each month from a rate-sheet PDF exported from
   Xactimate (`py -m estimator import-pricelist`). Pick the list for the job's market (Boulder County address ->
@@ -207,7 +289,7 @@ shows none.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
   switch covers, thermostats, registers, recessed-light trims, fan covers, vanity lights). Masking covers
   that. Do keep electrical items that the drywall work itself requires, such as a recessed light in a removed
-  ceiling section.
+  ceiling section, or garage lights and the opener when a garage ceiling is replaced.
 - **Texture**: price the texture that matches the existing surface (skim coat for smooth, machine/orange peel,
   knockdown), but the customer wording and line notes say "texture to match existing" — don't promise
   "smooth" or a specific finish.
@@ -252,8 +334,10 @@ Read `references/house_style.md`. Give every line item a `trade`, then write one
 (per option) with bullets in Forefront's wording and the standard note where one applies. Add `scopes` areas
 and an `intro` only when there are optional add-ons. Agreements only: add `selections` when the user gives
 product details (brand, product, SKU/color, size, photo). When the owner still has to pick finishes (flooring,
-tile, doors, cabinets), add a `selections` entry per finish as an allowance: the material cost per unit from
-`price_lookup.py --components <words> --list <market>` (hand-entered costs such as snaplock laminate live in
+tile, doors, cabinets), add a `selections` entry per finish as an allowance: the owner's budget per unit (the
+approved material cost plus O&P, less Forefront's material margin, see step 7), starting from
+`price_lookup.py --components <words> --list <market>` (e.g. carpet: "Cut pile carpet - 36 oz." plus
+"Carpet pad - rebond, 6 lb"; hand-entered costs such as snaplock laminate live in
 `references/component_costs_manual.csv`), the quantity with waste, the allowance total, the pre-loss finish,
 "Brand / product / color: To be selected by Owner", what happens over allowance, and `"viewed": "To be selected"`.
 
@@ -280,18 +364,31 @@ Customer / Homeowner signature block — no Forefront representative signature l
 Write `estimate.json` in the format in `references/estimate_format.md`, including the Xactimate fields:
 `level` (e.g. "1st Floor"), `type_of_estimate` (Water / Fire / Mold), `price_list`, `sketches` (the Keystone Scan floor plan `room-scan-....png` when there is one, else the DocuSketch
 floor-plan image per floor, preferably `image_wall_measurements_<floor>.png`), and `rooms` whose names match the
-section names exactly. Then:
+section names exactly. Rooms on another level (a garage or entry on the main level when the loss is upstairs)
+get `"area": "Main Level"` on their section. Then:
 
 ```
 python scripts/render.py estimate.json --out /mnt/user-data/outputs
 ```
 
+The skill folder is read-only; copy `scripts/` and `assets/` to the scratch folder first and run from there,
+which is also where the two edits below go.
+
 Always produce all three documents - Reconstruction Estimate, Reconstruction Agreement and Xactimate Estimate - on
-every job and every revision, and deliver all three. Use `--only` only when the user explicitly asks for just one
+every job and every revision, and deliver all three to the estimator. The Agreement at this stage is a working
+copy for Forefront: it never goes to the homeowner until the price is agreed and their selections are picked
+(step 7). Use `--only` only when the user explicitly asks for just one
 or two. Before reporting back, confirm the script printed three `->` lines. The script prints the totals by
 trade; check that they look sane (no trade at $0, no missing trades, warnings about items without a trade).
 
 **Selections sign-off**: when the owner needs to approve finishes before ordering (or asks for a selection sheet), fill `selections` in estimate.json as in step 3 and run `python scripts/render.py estimate.json --out <dir> --only selections`. It writes `<Last Name> - Material Selection Approval.pdf`: each selection with an owner-initials line, the selection acknowledgments from company.json, and the customer signature block only. It is separate from the three documents and isn't sent unless asked.
+
+**Insurance Xactimate.** When estimate.json has option sections, also write `estimate_insurance.json` from it:
+drop the non-insurance options (pet damage, upgrades) and their trades; fold any continuous-flooring option into
+the base scope (`option: ""`) with adjuster-facing notes; clear `scopes` and `intro`. Render it with
+`--only xactimate` into a separate folder and save it as `<Last Name> - Xactimate Estimate - For Insurance.pdf`.
+That is the file the adjuster gets; the full Xactimate (with the options labelled) stays for Hunter. Keep
+`estimate_insurance.json` in the outputs too.
 
 Markup applies to the Estimate and Agreement only, using `markup_pct` from `assets/company.json` unless the
 user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15`). Say which markup you used.
@@ -299,12 +396,16 @@ user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15
 ### Customer-document layout rules
 
 - **Never print the "All amounts include overhead and profit" note** (company.json `amounts_note`) on the
-  Estimate or Agreement. If render.py still prints it, drop that line from the script before rendering.
+  Estimate or Agreement. render.py still has the line
+  `story.append(Paragraph(esc(company.get("amounts_note", "")), ...))` in the estimate builder; delete it from
+  the scratch copy before rendering.
 - **A short estimate goes on one page.** The Job Total & Billing block may sit at the very bottom of page 1:
   use a 0.3" bottom margin with the footer at 0.12", H2 spaceBefore 6 on that heading, 3pt table padding and
-  1pt spacers in the exclusions list. Rasterize (`pdftoppm -r 60 -png`) and confirm the page count.
-- The logo in `assets/logo.png` is 800px wide and makes up most of the PDF's bytes; a 300–400px copy renders
-  identically on screen and keeps the estimate PDF under ~15 KB, which matters for emailing (step 6).
+  1pt spacers in the exclusions list. Rasterize (`pdftoppm -r 60 -png`) and confirm the page count. An
+  estimate with two options runs three pages; that's fine.
+- The logo in `assets/logo.png` is 800px wide and makes up most of the PDF's bytes. Before rendering, shrink the
+  scratch copy to 260px wide and 64 colors (`im.thumbnail((260,40)); im.quantize(64).convert("RGBA")`); it
+  renders identically on screen and keeps the estimate PDF under ~10 KB, which matters for emailing (step 6).
 
 ### The Xactimate PDF
 
@@ -327,7 +428,8 @@ user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15
   category names, overhead and profit, total) with the IICRC closing line, and the landscape sketch pages. No
   Summary for Dwelling or Recap of Taxes pages.
 
-After rendering, look at a few pages (`pdftoppm -r 60 -png`) to confirm nothing landed in the wrong group.
+After rendering, look at a few pages (`pdftoppm -r 60 -png`, tile 3–4 pages into one image with PIL to save
+reads) to confirm nothing landed in the wrong group.
 
 ### Xactimate entry sheet (when Hunter builds the Xactimate himself, or an adjuster asks for an ESX)
 
@@ -365,17 +467,18 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 ### File names
 
 render.py names the documents by the customer's last name: `<Last Name> - Reconstruction Estimate.pdf`,
-`<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`.
+`<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`; add
+`<Last Name> - Xactimate Estimate - For Insurance.pdf` when there are options.
 
 ## 5. Report back
 
 Keep it short; the estimator reads this between jobs. Cover:
 1. The documents created.
-2. The total, plus optional add-ons.
+2. The total, plus optional add-ons, and the insurance Xactimate total when it differs.
 3. Items priced without price-book history.
-4. Assumptions, especially 8' ceilings and rooms left out.
-5. Your questions: the few (about 3) whose answers would change the price most. Fold the minor ones into the
-   assumptions instead of asking.
+4. Assumptions, especially 8' ceilings, rooms left out and anything not captured by DocuSketch/CompanyCam.
+5. Your questions: the few (about 3) whose answers would change the price most, with a rough dollar swing each.
+   Fold the minor ones into the assumptions instead of asking.
 
 Also keep `estimate.json` in the outputs, so changes later are quick.
 
@@ -390,7 +493,8 @@ draft and create a new one rather than `update_draft` (updating the body strips 
 - To: the customer email from the job page (homeowner version) or the adjuster's email (adjuster version).
 - Bcc: the job's log address, `office+<job#>@forefrontteam.com` — it's in the `mailto:` link on the job page
   (e.g. `?bcc=office%2B3226%40forefrontteam.com` → `office+3226@forefrontteam.com`). This files the email to
-  the job in Homebase. Ask for the job number if the link wasn't pasted.
+  the job in Homebase. The job number is also the prefix of the CompanyCam project name. Ask for it if neither
+  is available.
 - Subject: `Your Reconstruction Estimate – <street address>` for homeowners; `<Insured last name> – <address> –
   Repair Estimate` with the claim number for adjusters.
 
@@ -475,15 +579,82 @@ takes attachments as inline base64, which has to be typed into the tool call, so
    --object-streams=generate in.pdf small.pdf` (aim for under ~15 KB / 20k base64 chars).
 2. `base64 -w0 small.pdf > est.b64`, then `fold -w 2000 est.b64 | split -l 1 -d - chunk_` and `cat` the chunks.
 3. Re-type the whole string in a Bash heredoc, `tr -d '\n'`, and `cmp` it against `est.b64`; also `base64 -d`
-   it and `cmp` against the PDF. Only when both match, pass the same string as `attachments[0].content`
+   it and `cmp` against the PDF. A mismatch is usually one inserted or dropped character: find the first
+   differing index with Python, print 20 chars either side from both files, fix it with `sed` on the typed
+   copy, and re-verify. Only when both match, pass the same string as `attachments[0].content`
    (`mimeType: application/pdf`, `filename: "<Last Name> - Reconstruction Estimate.pdf"`).
 4. A decode error from the connector means a transcription slip — don't resend blind; re-verify.
 Files too big for that path (Xactimate PDFs with sketches, photo reports): save them to the outputs folder and
 attach through Claude in Chrome (`file_upload` into the Gmail compose's file input, which accepts files from the
-session's outputs folder) when the extension is connected; otherwise create the draft without them and tell
-Hunter exactly which file to drag on.
+session's outputs folder) when the extension is connected (`list_connected_browsers` returns it); otherwise
+create the draft without them and tell Hunter exactly which file to drag on.
 
 Report the draft in one line (recipient, bcc, subject, what's attached, what still needs attaching).
+
+## 7. After the price is agreed: selections first, then the Agreement
+
+Forefront's order is fixed, and the Agreement never goes out early:
+
+1. Estimate sent (step 6).
+2. Price agreed: the adjuster approves the Xactimate (insurance jobs), or the homeowner says yes (out of pocket).
+3. **Selections email** to the homeowner: what they need to pick and the budget for each.
+4. Homeowner picks. Record each pick in `selections` in estimate.json (brand, product, color, price).
+5. Reconstruction Agreement rendered with those selections and sent for signature; deposit and scheduling follow.
+
+So when someone asks "what's next" on an approved job, or asks for the Agreement before the picks are in, draft
+the selections email instead and say why. A job with nothing for the owner to choose (drywall and paint to match
+existing only) skips steps 3-4; say so rather than inventing selections.
+
+**What goes on the list.** Every finish in the agreed estimate that the owner has to choose: flooring (wood,
+laminate, vinyl, carpet, tile), wall tile, cabinets, countertops, doors, fixtures, and paint colors where a
+surface is being repainted. Things matched to existing (texture, baseboard profile, ceiling tile, trim paint)
+are not selections; name them in one sentence so the owner knows there is nothing to pick there.
+
+**The budget** is what the owner may spend per unit on the material. It is NOT the approved material price.
+The math, always in this order:
+
+1. Start from the approved material price per unit (below).
+2. Add O&P, because the insurer pays O&P on the material too: x (1 + overhead + profit), 20% at Forefront
+   (`overhead_pct` + `profit_pct` in `assets/company.json`).
+3. Take out Forefront's material margin: x (1 - `material_margin_pct`), 30% unless Hunter gives another.
+4. Round down to the cent.
+
+$5.51 approved -> $6.61 with O&P -> $4.62 budget. `python scripts/price_lookup.py --budget 5.51` prints it.
+
+The approved material price it starts from:
+- An ITEL report covers the material: its per-SF price ("Shaw Albright, 5" oak, $5.51/SF").
+- Otherwise: the material component for the grade in the estimate line, from
+  `price_lookup.py --components <words> --list <market>` (e.g. "Carpet - High grade" -> "Carpet - High grade -
+  Allowance"; "Tile floor covering" at average grade -> "Ceramic/porcelain floor tile"; hand-entered costs are in
+  `references/component_costs_manual.csv`). Never start from the installed line price; it includes labor.
+- If the adjuster approved a different grade or price than Forefront wrote, start from what was approved.
+
+Rules for the number the owner sees:
+- Only the budget goes in the email and in the Agreement's `selections` allowance. Never show the approved
+  price, the margin, or how the budget was worked out, and never call the budget "what insurance approved".
+  Call it "your material budget".
+- The budget is the shelf price before sales tax. Forefront pays the tax, so the real margin lands a little
+  under the target; if Hunter wants the margin held after tax, divide the budget by (1 + the local rate).
+- Pad, underlayment, setting materials and grout are included in the job and are not part of the budget; say so.
+- In the report to Hunter (not the email), list approved price -> budget for each selection, and flag any line
+  where the owner has already been shown the approved material price (an ITEL price in an Xactimate note they
+  were copied on), since they may ask about the difference.
+
+For each selection give: where it goes, the like-kind product or grade, the budget per SF (per LF / EA
+where that is the unit), and the area being covered so they can tell a supplier how much (floor SF; mention that
+Forefront orders the waste). Paint colors have no budget: ask for the color name/brand or offer to color match.
+
+**The email** is a Gmail draft like step 6 (Forefront account, signature on, bcc `office+<job#>`, never sent).
+Subject: `Selections for your repairs – <street address>`. Hunter's voice: open with the news that the estimate
+is agreed, say that picking finishes is the next step, then one short paragraph per selection (plain sentences,
+no table), then what happens when they go over or under budget (over: we price the difference before ordering
+and it is the owner's cost; nothing is ordered until they approve), how to send picks back (reply with brand,
+product, color and a link or photo, or ask to see samples), and what comes after (the Agreement with their
+selections written in, then deposit and scheduling). Do not attach the Agreement and do not ask for a signature
+or deposit in this email. Leave out supplements, markup and anything about payment of other invoices.
+
+When the picks come back, fill `selections`, re-render (`--only agreement`, plus `--only selections` when a
+Material Selection Approval sheet is wanted), and draft the Agreement email.
 
 ## Company details
 

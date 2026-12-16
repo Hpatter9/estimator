@@ -7,6 +7,7 @@
     python price_lookup.py snaplock --list COBO8X_OCT26   # only the Boulder list
     python price_lookup.py --components laminate     # material / equipment / labor component costs
                                                      # (component_costs.csv + hand-entered component_costs_manual.csv)
+    python price_lookup.py --budget 5.51             # homeowner's shopping budget for a $5.51/SF approved material
 
 One price column per Xactimate price list in references/xactimate_prices.csv (CODE8X_OCT26 = Denver,
 COBO8X_OCT26 = Boulder, ...); `now` / `median` / `last used` / `used` come from Forefront's past estimates
@@ -66,12 +67,29 @@ def components(words: list[str], unit: str | None, limit: int, plist: str | None
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("words", nargs="+")
+    p.add_argument("words", nargs="*")
     p.add_argument("--unit")
     p.add_argument("--limit", type=int, default=25)
     p.add_argument("--components", action="store_true", help="search material/equipment/labor component costs")
     p.add_argument("--list", dest="plist", help="only this price list, e.g. COBO8X_OCT26 (Boulder)")
+    p.add_argument("--budget", type=float, metavar="PRICE",
+                   help="approved material price per unit -> the homeowner's shopping budget: O&P added, then Forefront's "
+                        "material margin taken out (material_margin_pct in assets/company.json, 30%% unless --margin)")
+    p.add_argument("--margin", type=float, help="material margin %% for --budget")
     a = p.parse_args(argv)
+    if a.budget is not None:
+        company = REF.parent / "assets" / "company.json"
+        cfg = json.loads(company.read_text(encoding="utf-8")) if company.exists() else {}
+        margin = a.margin if a.margin is not None else cfg.get("material_margin_pct", 30.0)
+        op = cfg.get("overhead_pct", 10.0) + cfg.get("profit_pct", 10.0)
+        with_op = a.budget * (100 + op) / 100
+        # O&P on, then margin off; rounded down so the margin is never below target
+        budget = math.floor(a.budget * (100 + op) * (100 - margin) / 100 + 1e-9) / 100
+        print(f"approved material ${a.budget:.2f}  +{op:g}% O&P = ${with_op:.2f}  "
+              f"-{margin:g}% margin  ->  homeowner budget ${budget:.2f}")
+        return 0
+    if not a.words:
+        p.error("give the words to search for (or --budget PRICE)")
     words = [w.lower() for w in a.words]
     if a.components:
         return components(words, a.unit, a.limit, a.plist)

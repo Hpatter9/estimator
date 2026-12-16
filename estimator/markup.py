@@ -60,6 +60,18 @@ def jobs(library: Library) -> int:
     return len({r.estimate for r in history(library)})
 
 
+def owner_budget(approved_material_price: float, margin_pct: float = 30.0, op_pct: float = 20.0) -> float:
+    """The per-unit shopping budget to give a homeowner for a material they select.
+
+    `approved_material_price` is the material-only price the agreed estimate carries (ITEL price, or the
+    Xactimate material component). The insurer pays O&P on it, so O&P is added first, then Forefront's
+    material margin is taken out. Rounded DOWN to the cent so the margin is never less than asked:
+    $5.51 + 20% O&P = $6.61, less 30% -> $4.62.
+    """
+    import math
+    return math.floor(approved_material_price * (100 + op_pct) * (100 - margin_pct) / 100 + 1e-9) / 100
+
+
 def default_markup(library: Library, company) -> float:
     """Company setting if set, else the median of past jobs, else 0."""
     if company.markup_pct is not None:
