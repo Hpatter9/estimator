@@ -359,6 +359,8 @@ appliances, toilets, doors) are not selections; neither is anything another part
 Signature blocks: the Reconstruction Agreement and any Material Selection Approval sheet carry only the
 Customer / Homeowner signature block — no Forefront representative signature line.
 
+**Selections sign-off**: when the owner needs to approve finishes before ordering (or asks for a selection sheet), fill `selections` in estimate.json as in step 3 and run `python scripts/render.py estimate.json --out <dir> --only selections`. It writes `<Last Name> - Material Selection Approval.pdf`: each selection with an owner-initials line, the selection acknowledgments from company.json, and the customer signature block only. It is separate from the three documents and isn't sent unless asked.
+
 ## 4. Build the documents
 
 Write `estimate.json` in the format in `references/estimate_format.md`, including the Xactimate fields:
@@ -381,7 +383,12 @@ copy for Forefront: it never goes to the homeowner until the price is agreed and
 or two. Before reporting back, confirm the script printed three `->` lines. The script prints the totals by
 trade; check that they look sane (no trade at $0, no missing trades, warnings about items without a trade).
 
-**Selections sign-off**: when the owner needs to approve finishes before ordering (or asks for a selection sheet), fill `selections` in estimate.json as in step 3 and run `python scripts/render.py estimate.json --out <dir> --only selections`. It writes `<Last Name> - Material Selection Approval.pdf`: each selection with an owner-initials line, the selection acknowledgments from company.json, and the customer signature block only. It is separate from the three documents and isn't sent unless asked.
+**Insurance Xactimate.** When estimate.json has option sections, also write `estimate_insurance.json` from it:
+drop the non-insurance options (pet damage, upgrades) and their trades; fold any continuous-flooring option into
+the base scope (`option: ""`) with adjuster-facing notes; clear `scopes` and `intro`. Render it with
+`--only xactimate` into a separate folder and save it as `<Last Name> - Xactimate Estimate - For Insurance.pdf`.
+That is the file the adjuster gets; the full Xactimate (with the options labelled) stays for Hunter. Keep
+`estimate_insurance.json` in the outputs too.
 
 **Insurance Xactimate.** When estimate.json has option sections, also write `estimate_insurance.json` from it:
 drop the non-insurance options (pet damage, upgrades) and their trades; fold any continuous-flooring option into
