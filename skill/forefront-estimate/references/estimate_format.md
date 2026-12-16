@@ -69,6 +69,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   only; the Xactimate-style PDF is at price-book prices.
 - **selections**: optional; only the Agreement prints them. Leave out when there are none.
 - **rooms**: optional; adds dimensions to the Xactimate-style PDF. Paste from `read_esx.py --json`.
+- **file_name** (optional): the name the PDF files start with, for a commercial customer ("Henry Group"). Default is the customer's last name.
 - **estimate_number**: printed under JOB on the Estimate. Use the Xactimate estimate name when there is one
   (e.g. SMITH_123_REC), otherwise LASTNAME_STREETNUMBER_REC.
 

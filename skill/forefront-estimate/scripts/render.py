@@ -359,7 +359,6 @@ def render_estimate(job: Job, company: dict, path: Path):
         story += [Paragraph("Cost Summary", H2),
                   money_table(rows, total_rows=[1, len(rows) - 1], italic_rows=range(2, len(rows) - 1),
                               plain_rows=[0, *range(2, len(rows) - 1)])]
-    story.append(Paragraph(esc(company.get("amounts_note", "")), S("an", fontSize=7.5, textColor=MUTED, spaceBefore=6)))
     for scope in scopes:
         story += scope_flowables(scope, has_options, agreement=False)
     story += exclusions(company, "estimate", agreement=False)
@@ -528,6 +527,7 @@ def main(argv=None) -> int:
     # Forefront names files by the customer's last name: "Wegener - Reconstruction Agreement.pdf"
     cust = (data.get("customer") or "").strip()
     last = cust.split(",")[0].strip() if "," in cust else (cust.split()[-1] if cust else "")
+    last = (data.get("file_name") or "").strip() or last  # commercial customers: "Henry Group"
     stem = safe(last or data.get("estimate_number") or "Estimate")
     wanted = {w.strip() for w in a.only.split(",")}
     written = []

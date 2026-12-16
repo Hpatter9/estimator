@@ -99,6 +99,11 @@ hub, the job folder's `estimate/` directory).
   rooms it covers (see "ITEL pricing" in step 2).
 - A DocuSketch share link (`app.docusketch.com/player/...`) is a 360° viewer. Its photos usually can't be
   read from the link, so ask for the downloaded photos or photo report instead.
+- **DocuSketch photos in the job folder**: when Hunter hasn't walked the job, the DocuSketch 360° panoramas
+  saved in the Keystone job's `sketch/` folder (`<Room>__<n>_<floor>.JPG`, plus six cube faces per shot) are the
+  best view of the whole space. Download them, make a contact sheet, and crop the panoramas where detail is
+  needed. Work scope questions out from these and the CompanyCam photos (mitigation's annotated measurements
+  included) before asking Hunter; ask only what the photos can't answer.
 - **Xactimate price list (.PLX)**: encrypted by Xactware and can't be read. Prices come from
   `references/xactimate_prices.csv` instead, which is imported each month from a rate-sheet PDF exported from
   Xactimate (`py -m estimator import-pricelist`). Pick the list for the job's market (Boulder County address ->
@@ -221,6 +226,24 @@ shows none.
   knockdown), but the customer wording and line notes say "texture to match existing" — don't promise
   "smooth" or a specific finish.
 - Basic masking goes in the room it protects, never in General Conditions.
+- **Cove base pulled for drying** (commercial rubber / vinyl base, common on restaurant and retail jobs). When
+  mitigation peels the base and drills drying holes but cuts no drywall:
+  - New cove base for every run that came off, the same kind and height that was there. Don't upsize the base
+    to hide damage; the owner goes back with what they had.
+  - **Torn paper = a small patch.** Pulling glued base tears the drywall paper. Add "Drywall patch / small
+    repair, ready for paint" for each wall or counter face where the paper is torn, and list the faces in the note.
+  - **Fill the drying holes.** Count them from the photos, or assume one hole per foot of cove base removed
+    from existing drywall. Price it as drywall finisher hours with the hole count in the note. Runs where the
+    drywall itself is being replaced have no holes to fill.
+  - **Paint only when the damage shows above the new base.** Look at each face at full resolution: when the
+    torn paper, peeled paint or holes stay within the base height, the new base hides the repair and the face
+    isn't painted. When it rises above the base line, paint that whole continuous face. Say in the report which
+    faces are painted, which aren't, and why.
+  - Wallcovering and murals above the base: check them in the photos and say whether they were affected.
+    Don't price them unless they were.
+  - The removed back of a rubber base, with paint and paper stuck to the glue, can look like painted wood base
+    in a photo. Find a photo of base still on the wall before deciding what kind it is.
+- **A soffit or bulkhead face with any repair in it** (even one inspection cut) is painted for its full length.
 - **What mitigation already pulled is only reset.** When mitigation or abatement has already removed an item
   and it is being put back, scope the reset / install / replace-only line, not detach & reset or R&R: a sink,
   disposal, dishwasher, range or refrigerator sitting in the living room is "Reset"; a countertop stored on site
@@ -374,7 +397,8 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 ### File names
 
 render.py names the documents by the customer's last name: `<Last Name> - Reconstruction Estimate.pdf`,
-`<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`.
+`<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`. For a commercial customer whose name isn't a person's ("Henry Group Management"), set `file_name` in
+estimate.json ("Henry Group") so the files aren't named after the last word.
 
 ## 5. Report back
 
