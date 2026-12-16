@@ -7,7 +7,7 @@ description: "Forefront Building + Restoration's estimating workflow. Drafts rec
 
 Turn a job into Forefront's documents:
 
-- **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
+- **Reconstruction Estimate**: the customer summary in a "pick your package" layout: price boxes with the 50/40/10 payments for the base and each package, what each package covers, a price-by-trade table, optional do-it-yourself credits, what the owner supplies, the timeline, then the work by trade with plain-English bullets and the exclusions.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
 - **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead (step 6). Any email

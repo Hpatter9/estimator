@@ -31,7 +31,7 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image, KeepTogether, PageBreak, PageTemplate,
+from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, Image, KeepTogether, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 
 HERE = Path(__file__).resolve().parent
@@ -417,8 +417,12 @@ def itemized_flowables(job, d) -> tuple[list, float]:
 
 
 def render_estimate(job: Job, company: dict, path: Path):
+    """"Pick your package" layout: price boxes with payments up front, what each package covers, price by trade,
+    do-it-yourself credits, what the owner supplies, timeline, then the work by trade and the exclusions."""
     d, scopes = job.d, job.scopes()
-    has_options = len(scopes) > 1
+    base, opts = scopes[0], scopes[1:]
+    billing = company.get("billing", [])
+    pcts = [b["pct"] for b in billing]
     numbers = d.get("estimate_numbers") or ([d["estimate_number"]] if d.get("estimate_number") else [])
     job_lines = (f"Estimate: {esc(', '.join(numbers))}<br/>" if numbers else "") + \
         f"Estimator: {esc(d.get('estimator') or company.get('estimator', ''))}<br/>" \

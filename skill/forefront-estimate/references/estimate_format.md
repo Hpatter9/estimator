@@ -65,6 +65,14 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   line-item descriptions, which reads badly, so write one for every trade that has items.
 - **scopes**: the "areas" line under Base Scope / each optional add-on (only printed when there are add-ons).
 - **intro**: the "How this estimate is organized." box; leave "" unless there are optional add-ons.
+- **areas**: optional; the rows of the "What's in each package" grid on the Estimate. Each is
+  `{"name": "Kitchen & Dining", "sections": ["Kitchen", "Dining Room"], "bullets": [...], "option": ""}` with
+  `option` set to the add-on name for optional areas. Without it the grid has one row per scope.
+- **owner_supplied**: optional list of what the owner buys ("Pergo Outlast+ flooring and matching stair nosing").
+- **timeline**: optional `{"lead": "About 2 weeks after approval", "duration": "About 3 weeks"}`.
+- Item **owner_can_do**: optional label on a base-scope line the owner could do instead (appliance detach &
+  reset, utility sink). Lines with the same label are summed into the Estimate's "Items you can handle yourself"
+  table with the savings for each and for all of them; the prices stay in the totals until the owner opts out.
 - **markup_pct**: null uses the company default from assets/company.json. Applies to the customer documents
   only; the Xactimate-style PDF is at price-book prices.
 - **selections**: optional; only the Agreement prints them. Leave out when there are none.
