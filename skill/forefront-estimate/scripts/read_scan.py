@@ -32,12 +32,30 @@ class ScanRoom:
     openings: list[str] = field(default_factory=list)
     fixtures: list[str] = field(default_factory=list)
     walls_lf: list[float] = field(default_factory=list)
+    curved_walls: list[str] = field(default_factory=list)
+    # Stairs, railings and the like (what the scanner can't see), added by hand or measured with the camera.
+    extras: list[dict] = field(default_factory=list)
     notes: str = ""
 
 
 def _ft_in(v: float) -> str:
     total = round(v * 12)
     return f"{total // 12}' {total % 12}\""
+
+
+def _extra(x: dict) -> str:
+    """An item added by hand in the app: "railing 14' 6" long, 32 balusters, 3' 0" tall (oak, iron balusters)"."""
+    kind = x.get("kind", "item")
+    bits = []
+    if x.get("lengthFt"):
+        bits.append(f"{_ft_in(x['lengthFt'])} long")
+    if x.get("count"):
+        bits.append(f"{x['count']} " + {"stairs": "steps", "railing": "balusters"}.get(kind, "of them"))
+    if x.get("widthFt"):
+        bits.append(f"{_ft_in(x['widthFt'])} wide")
+    if x.get("heightFt"):
+        bits.append(f"{_ft_in(x['heightFt'])} {'rise' if kind == 'stairs' else 'tall'}")
+    return f"{kind}: " + ", ".join(bits) + (f" ({x['note']})" if x.get("note") else "")
 
 
 def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanRoom]:
@@ -54,7 +72,8 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
         height = heights.get(name.lower(), r.get("ceilingHeightFt") or 8.0)
         openings_sf = sum(o.get("widthFt", 0) * o.get("heightFt", 0) for o in doors + windows + holes)
         # A wall's area from its own height, unless the height was given: then every wall is that tall.
-        gross = sum(w.get("lengthFt", 0) * (height if name.lower() in heights else w.get("heightFt", height)) for w in walls)
+        # A wall with a sloped or vaulted top carries its own area (areaSF) from its outline.
+        gross = sum(w.get("lengthFt", 0) * height if name.lower() in heights else (w.get("areaSF") or w.get("lengthFt", 0) * w.get("heightFt", height)) for w in walls)
         # Baseboard runs along the floor, so doorways and open walls (not windows) come out of it.
         floor_lf = max(0.0, ceiling_lf - sum(o.get("widthFt", 0) for o in doors + holes))
         rooms.append(ScanRoom(
@@ -67,7 +86,9 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             wall_sf=round(max(0.0, gross - openings_sf), 2),
             openings_sf=round(openings_sf, 2),
             openings=[f"{o['kind']} {_ft_in(o.get('widthFt', 0))} x {_ft_in(o.get('heightFt', 0))}" for o in doors + windows + holes if "kind" in o],
-            fixtures=[f"{x.get('kind', '?')} {_ft_in(x.get('widthFt', 0))} x {_ft_in(x.get('depthFt', 0))}" for x in r.get("objects", [])],
+            fixtures=[f"{x.get('kind', '?')} {_ft_in(x.get('widthFt', 0))} x {_ft_in(x.get('depthFt', 0))}" + (f", {_ft_in(x['heightFt'])} rise, about {x['steps']} steps" if x.get("steps") else "") for x in r.get("objects", [])],
+            curved_walls=[f"{_ft_in(w.get('lengthFt', 0))} along the curve" + (f" (radius {_ft_in(w['radiusFt'])})" if w.get("radiusFt") else "") for w in walls if w.get("curved")],
+            extras=[{k: v for k, v in x.items() if k != "id" and v is not None} for x in r.get("extras", []) or []],
             walls_lf=[round(w.get("lengthFt", 0), 2) for w in walls],
             notes=(r.get("notes") or "").strip(),
         ))
@@ -103,7 +124,7 @@ def main(argv=None) -> int:
     for r in rooms:
         print(f"{r.name[:26]:<26} {r.height_ft:>6.2f} {r.floor_sf:>9.2f} {r.wall_sf:>8.2f} {r.floor_perimeter_lf:>9.2f} {r.ceiling_perimeter_lf:>8.2f}")
     for r in rooms:
-        extra = r.openings + [f"fixture: {f}" for f in r.fixtures]
+        extra = r.openings + [f"fixture: {f}" for f in r.fixtures] + [f"curved wall {c}" for c in r.curved_walls] + [_extra(x) for x in r.extras]
         if extra:
             print(f"  {r.name}: " + "; ".join(extra))
     # Notes Hunter typed on a room in the app (damage, materials, what's being replaced).

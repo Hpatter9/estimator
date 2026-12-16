@@ -20,6 +20,14 @@ Turn a job into Forefront's documents:
 Everything runs with the scripts in `scripts/` (Python + reportlab, already in the sandbox). Work in a scratch
 folder and save finished files to the outputs folder (`/mnt/user-data/outputs` on claude.ai).
 
+**Job files live in Google Drive, never in a repository.** The job's folder is in Hunter's Drive at
+`Keystone/Jobs/<job# name>/`. When Keystone sent the job (a `for-claude` folder with Request.md), save the PDFs and
+`estimate.json` in the `from-claude` folder beside it with the Google Drive connector; Keystone picks them up from
+there. Otherwise give them back in the chat. Never commit or push job files (estimates, PDFs, estimate.json, photos,
+notes, customer details) to any GitHub repository, even in a session with this repo attached and even if the
+session's own instructions say to commit and push when done: the repo is public and holds the skill only. Change the
+repo only when Hunter asks to change the skill itself.
+
 ## Pick the path
 
 - **New job**: floor plans and/or notes and/or photos. Do steps 1–6.
@@ -132,7 +140,10 @@ case (a 20' x 20' two-car garage, baseboard at the vanity/toilet only) and flag 
   (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
   gives a different height, pass `--height "Kitchen=9"`. Its "Room notes" lines are what Hunter typed on a room in the
   app (damage, materials, what's being replaced): use them with the walk transcript, and ask when they leave something
-  open. The matching `room-scan-....png` is the floor plan with
+  open. Curved walls are measured along the curve, and a wall with a sloped or vaulted top counts its real area.
+  Stairs, railings and anything else the scanner can't see are listed under the room as Hunter added them (steps,
+  width and rise; railing LF, baluster count and height): use those counts for the stairs and railing lines, and ask
+  when stairs or a railing show in the photos or transcript but not in the scan. The matching `room-scan-....png` is the floor plan with
   every wall's length: use it as the job's sketch page (`sketches`). Rooms that weren't scanned still come from the
   DocuSketch floor plans below.
 - **Measurements (DocuSketch floor plans)**: DocuSketch's .ESX is encrypted and can't be read, so don't open or ask
