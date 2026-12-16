@@ -421,7 +421,8 @@ end"). Standard homeowner body:
 - *Optional items*: one sentence naming them and their prices, "not in the total unless you want to add them".
 - *Adjuster*: brief and professional, about 60-90 words. Claim number and loss address in the subject; in the
   body one or two sentences on anything unusual in the scope (why the walls are included, texture to match) and
-  a request to review or call. No restating line items, never mention markup. Attach the Xactimate Estimate **and
+  a request to review or call. No restating line items, never mention markup, and don't name the price list (it
+  is already on the Xactimate cover). Attach the Xactimate Estimate **and
   a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
   adjusters. Homeowner cc only if Hunter says so.
 
