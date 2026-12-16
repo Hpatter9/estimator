@@ -619,6 +619,7 @@ def main(argv=None) -> int:
     # Forefront names files by the customer's last name: "Wegener - Reconstruction Agreement.pdf"
     cust = (data.get("customer") or "").strip()
     last = cust.split(",")[0].strip() if "," in cust else (cust.split()[-1] if cust else "")
+    last = (data.get("file_name") or "").strip() or last  # commercial customers: "Henry Group"
     stem = safe(last or data.get("estimate_number") or "Estimate")
     wanted = {w.strip() for w in a.only.split(",")}
     written = []

@@ -184,6 +184,15 @@ case (a 20' x 20' two-car garage, baseboard at the vanity/toilet only) and flag 
   without trying the browser. CompanyCam projects usually include **before-loss photos** (furnished rooms);
   those settle the original finishes: flooring type and color, closet door style, wall texture, ceiling texture,
   mirrors, tub surround. Prefer what they show over guesses from post-demo photos.
+  **Picking the right CompanyCam project**: projects are created on the mitigation side, so the number at the
+  front of the name ("3288 - Henry Group Management - 15352 E Ida Dr - Centennial - WTR 12-26") is the
+  **mitigation** job number. It will not match the reconstruction job number in Homebase/Keystone (#3294 there),
+  and that's expected, not a typo. Don't flag it, and never use it for the `office+<job#>` Bcc. Match the project
+  by address and loss instead: the suffix (`WTR 12-26`) is the loss type and month-year, so pick the project
+  whose suffix matches the job's date of loss. An address can have older projects from earlier losses (an
+  August "Henry Group - 15352 E Ida Dr - WTR" with no number), and Keystone's `companycamProjectId` has pointed
+  at the old one before. When the linked project's dates don't fit the date of loss, use the newer project and
+  say so.
 - **Notes**: the estimator's notes say which rooms are affected and what's being done. They win over
   assumptions.
 - **Walk transcript** (`notes/walks/<date> walk.md`, Hunter's recorded job walk with the customer): read the whole
@@ -323,6 +332,24 @@ shows none.
   knockdown), but the customer wording and line notes say "texture to match existing" — don't promise
   "smooth" or a specific finish.
 - Basic masking goes in the room it protects, never in General Conditions.
+- **Cove base pulled for drying** (commercial rubber / vinyl base, common on restaurant and retail jobs). When
+  mitigation peels the base and drills drying holes but cuts no drywall:
+  - New cove base for every run that came off, the same kind and height that was there. Don't upsize the base
+    to hide damage; the owner goes back with what they had.
+  - **Torn paper = a small patch.** Pulling glued base tears the drywall paper. Add "Drywall patch / small
+    repair, ready for paint" for each wall or counter face where the paper is torn, and list the faces in the note.
+  - **Fill the drying holes.** Count them from the photos, or assume one hole per foot of cove base removed
+    from existing drywall. Price it as drywall finisher hours with the hole count in the note. Runs where the
+    drywall itself is being replaced have no holes to fill.
+  - **Paint only when the damage shows above the new base.** Look at each face at full resolution: when the
+    torn paper, peeled paint or holes stay within the base height, the new base hides the repair and the face
+    isn't painted. When it rises above the base line, paint that whole continuous face. Say in the report which
+    faces are painted, which aren't, and why.
+  - Wallcovering and murals above the base: check them in the photos and say whether they were affected.
+    Don't price them unless they were.
+  - The removed back of a rubber base, with paint and paper stuck to the glue, can look like painted wood base
+    in a photo. Find a photo of base still on the wall before deciding what kind it is.
+- **A soffit or bulkhead face with any repair in it** (even one inspection cut) is painted for its full length.
 - **What mitigation already pulled is only reset.** When mitigation or abatement has already removed an item
   and it is being put back, scope the reset / install / replace-only line, not detach & reset or R&R: a sink,
   disposal, dishwasher, range or refrigerator sitting in the living room is "Reset"; a countertop stored on site
@@ -688,7 +715,8 @@ Without an estimate.json, put `customer`, `address` and the rest straight in pic
 the report is about one thing ("Photo Report - Furnace and Water Heater") and leave the claim number off a
 report that goes to a subcontractor.
 
-**Photos from CompanyCam** (CompanyCam connector): find the job with `search_projects`, list its photos
+**Photos from CompanyCam** (CompanyCam connector): find the job with `search_projects` by street address (not
+job number: CompanyCam uses the mitigation job number; see "Picking the right CompanyCam project"), list its photos
 with `list_project_photos`, and scan them with `view_photos` at `variant: "thumbnail"` (10 per call;
 photos usually have no descriptions, so they have to be looked at). Then call `view_photos` with
 `variant: "original"` on the picks: each image is saved to a local file whose path is in the result, and
