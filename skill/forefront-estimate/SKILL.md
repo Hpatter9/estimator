@@ -297,6 +297,14 @@ section names exactly. Then:
 python scripts/render.py estimate.json --out /mnt/user-data/outputs
 ```
 
+`render.py` also writes a fourth PDF, `<Last Name> - Itemized Estimate.pdf`: Forefront's own room-by-room line-item
+layout in Forefront's wording, with the floor plan always in it and each room shaded on its plan. For it, fill
+`sketches` with every level's plan and each room's place on it (`sketches[].rooms`), check each shading with
+`scripts/highlight_room.py`, and add `our_description` to any line whose wording isn't in
+`references/our_wording.csv`: see "The Itemized Estimate" in `references/estimate_format.md`. Deliver it with the
+others. It is on trial as the replacement for the Xactimate Estimate; until Hunter says so, the Xactimate Estimate
+is still the line-item document that goes in emails.
+
 Always produce all three documents - Reconstruction Estimate, Reconstruction Agreement and Xactimate Estimate - on
 every job and every revision, and deliver all three. Use `--only` only when the user explicitly asks for just one
 or two. Before reporting back, confirm the script printed three `->` lines. The script prints the totals by

@@ -68,8 +68,8 @@ def test_render_all_documents(tmp_path):
     (tmp_path / "estimate.json").write_text(json.dumps(sample_job()))
     out = run("render.py", tmp_path / "estimate.json", "--out", tmp_path / "out")
     pdfs = sorted(p.name for p in (tmp_path / "out").glob("*.pdf"))
-    assert pdfs == ["Doe - Reconstruction Agreement.pdf", "Doe - Reconstruction Estimate.pdf",
-                    "Doe - Xactimate Estimate.pdf"]
+    assert pdfs == ["Doe - Itemized Estimate.pdf", "Doe - Reconstruction Agreement.pdf",
+                    "Doe - Reconstruction Estimate.pdf", "Doe - Xactimate Estimate.pdf"]
     # 272.00 + 20% O&P = 326.40; +5% markup = 342.72.  50 + O&P = 60; +5% = 63.00
     assert "$342.72" in out and "$405.72" in out and "1 items priced without price-book history" in out
     import pdfplumber
@@ -84,6 +84,46 @@ def test_render_all_documents(tmp_path):
                  "Recap by Category", "DRYWALL"):
         assert want in xtext, want
     assert "Summary for Dwelling" not in xtext and "Recap of Taxes" not in xtext
+
+
+def test_itemized_estimate_our_wording_plan_and_shaded_room(tmp_path):
+    # a plan: one room with walls, a label inside it
+    from PIL import ImageDraw
+    plan = Image.new("RGB", (400, 300), "white")
+    d = ImageDraw.Draw(plan)
+    d.rectangle([40, 40, 360, 260], outline=(60, 70, 60), width=5)
+    d.line([200, 40, 200, 260], fill=(60, 70, 60), width=5)
+    d.text((80, 120), "Kitchen", fill="black")
+    plan.save(tmp_path / "plan.png")
+    sys.path.insert(0, str(SCRIPTS))
+    from highlight_room import room_mask
+    from our_wording import ours
+    big = plan.resize((800, 600))
+    m = room_mask(big, {"at": [0.3, 0.6]})
+    assert m is not None and m.getpixel((240, 400)) == 255 and m.getpixel((560, 400)) == 0   # left room only
+    assert room_mask(big, {"at": [0.02, 0.02]}) is None                                      # outside: leaked
+    assert ours("Baseboard - Detach & reset") == "Take off and reinstall baseboard"
+    assert ours({"description": "x", "our_description": "Ours"}) == "Ours" and ours("Never seen") == "Never seen"
+
+    job = sample_job()
+    job["level"] = "Main Floor"
+    job["rooms"] = [{"name": "Kitchen", "height_ft": 8, "floor_sf": 150, "wall_sf": 360, "floor_perimeter_lf": 46}]
+    job["sketches"] = [{"title": "Main Floor", "image": str(tmp_path / "plan.png"), "rooms": {"Kitchen": {"at": [0.3, 0.6]}}}]
+    job["sections"][0]["items"].append({"description": "Baseboard - Detach & reset", "quantity": 46, "unit": "LF",
+                                        "unit_price": 2, "trade": "Finish Carpentry / Trim", "note": "Off for the flood cut"})
+    (tmp_path / "estimate.json").write_text(json.dumps(job))
+    run("render.py", tmp_path / "estimate.json", "--out", tmp_path / "out", "--only", "itemized")
+    import pdfplumber
+    with pdfplumber.open(tmp_path / "out" / "Doe - Itemized Estimate.pdf") as pdf:
+        text = " ".join(" ".join(p.extract_text() or "" for p in pdf.pages).split())
+        pictures = sum(len(p.images) for p in pdf.pages)
+    for want in ("Itemized Estimate", "Take off and reinstall baseboard", "Off for the flood cut", "FLOOR PLAN", "150 SF",
+                 "Totals by trade", "Optional: Pantry Repairs", "Total Estimate"):
+        assert want in text, want
+    assert "Detach & reset" not in text and "Xactimate" not in text
+    # 272 + 50 + 92 = 414 of work, 20% O&P: the optional pantry is not in the total
+    assert "$496.80" in text
+    assert pictures >= 3          # cover plan, the level's plan, the room's shaded plan
 
 
 def test_price_lookup(tmp_path):

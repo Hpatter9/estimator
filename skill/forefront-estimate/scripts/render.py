@@ -2,13 +2,14 @@
 """Turn estimate.json into Forefront's documents (needs only reportlab, which Claude's sandbox has).
 
     python render.py estimate.json --out /mnt/user-data/outputs
-    python render.py estimate.json --out out --only estimate          # estimate | agreement | xactimate
+    python render.py estimate.json --out out --only estimate          # estimate | agreement | xactimate | itemized
     python render.py estimate.json --out out --only selections        # the Material Selection Approval sheet
 
 Writes:
     <Last Name> - Reconstruction Estimate.pdf   trades with O&P-inclusive totals, bullets, exclusions, billing
     <Last Name> - Reconstruction Agreement.pdf  same scope + material selections, waivers, terms, signature
     <Last Name> - Xactimate Estimate.pdf        Xactimate-format estimate (Forefront letterhead, rooms, recaps, sketch)
+    <Last Name> - Itemized Estimate.pdf             Forefront's own room-by-room line items, our wording, floor plan in it
     <Last Name> - Material Selection Approval.pdf   only with --only selections: the owner's sign-off on finishes
 
 and prints the totals. The JSON format is in references/estimate_format.md.
@@ -501,6 +502,7 @@ def render_agreement(job: Job, company: dict, path: Path):
 # Laid out like Forefront's real Xactimate exports (see xactimate_pdf.py).
 
 from xactimate_pdf import render_xactimate  # noqa: E402
+from itemized_pdf import render_itemized  # noqa: E402
 
 
 # ---------------------------------------------------------------- main
@@ -513,7 +515,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("estimate", type=Path)
     p.add_argument("--out", type=Path, default=Path("."))
-    p.add_argument("--only", default="estimate,agreement,xactimate")
+    p.add_argument("--only", default="estimate,agreement,xactimate,itemized")
     p.add_argument("--company", type=Path, default=ASSETS / "company.json")
     a = p.parse_args(argv)
 
@@ -540,6 +542,11 @@ def main(argv=None) -> int:
     if "xactimate" in wanted:
         written.append(a.out / f"{stem} - Xactimate Estimate.pdf")
         render_xactimate(job, company, written[-1])
+    if "itemized" in wanted:
+        # Forefront's own line-item layout (room by room, our wording, floor plan in it). The Xactimate-format PDF
+        # above stays available for anyone who needs that layout.
+        written.append(a.out / f"{stem} - Itemized Estimate.pdf")
+        render_itemized(job, company, written[-1])
     if "selections" in wanted:
         if not data.get("selections"):
             print("! --only selections: estimate.json has no selections, so no sign-off sheet was written.", file=sys.stderr)
@@ -558,7 +565,7 @@ def main(argv=None) -> int:
         print(f"{len(est)} items priced without price-book history: " + "; ".join(est[:12]))
     for f in written:
         print(f"-> {f}")
-    core = [f for f in written if not f.name.endswith("Material Selection Approval.pdf")]
+    core = [f for f in written if not f.name.endswith(("Material Selection Approval.pdf", "Itemized Estimate.pdf"))]
     if len(core) < 3 and wanted & {"estimate", "agreement", "xactimate"}:
         print(f"Note: only {len(core)} of 3 documents written (--only {a.only}).")
     return 0
