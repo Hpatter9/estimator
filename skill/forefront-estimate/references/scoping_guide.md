@@ -47,7 +47,7 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
   paint the rest of the affected wall/ceiling one coat, paint baseboard.
 - Trim: detach & reset or replace baseboard/casing as the notes say; quarter round with flooring.
 - Carpet: carpet + pad (plus step charges on stairs). No separate tackless strip with new carpet; the carpet
-  line includes it. Tackless strip only when the strip was pulled and the existing carpet is relaid.
+  line includes it. Tackless strip only when the strip was actually pulled and the existing carpet is relaid; never R&R strip that is still down on a repair.
 - Plumbing near any cabinet/vanity/toilet that's disturbed: R&R angle stops and supply lines, P-trap, detach &
   reset or reinstall fixtures.
 - Toilets: detach & reset (or reset, if mitigation already pulled it), never replace by default, even after a

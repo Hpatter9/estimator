@@ -69,6 +69,15 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   only; the Xactimate-style PDF is at price-book prices.
 - **selections**: optional; only the Agreement prints them. Leave out when there are none.
 - **rooms**: optional; adds dimensions to the Xactimate-style PDF. Paste from `read_esx.py --json`.
+- **itemized**: optional. `true` adds itemized pages after the Reconstruction Estimate (each room's lines with
+  QTY / UNIT / UNIT PRICE / MATERIAL / LABOR / TOTAL and notes, a summary with material, labor and O&P, and a
+  floor plan page). Use it when an adjuster wants the estimate in our form but itemized with measurements,
+  labor and material, instead of sending the Xactimate PDF. The price list code is not printed.
+  - `claim_number`: printed at the top of the itemized pages.
+  - `measurements`: `{"<section name>": "<one line: size, ceiling, floor SF, perimeter, walls SF, what was measured>"}`.
+  - per item `material` (material cost per unit) and `material_est` (true when it is Forefront's estimate of the
+    material inside the unit price; printed with *). Reset, relay, hourly and labor-minimum lines are material 0.
+  - `floor_plan`: path to a floor-plan image (relative to estimate.json); `floor_plan_title` optional.
 - **estimate_number**: printed under JOB on the Estimate. Use the Xactimate estimate name when there is one
   (e.g. SMITH_123_REC), otherwise LASTNAME_STREETNUMBER_REC.
 
