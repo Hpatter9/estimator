@@ -34,8 +34,10 @@ This skill is written for Claude, but every rule here applies the same in any to
 tool to spread out usage. Where a tool differs:
 - **Antigravity (on Hunter's PC)**: the job folders are on disk at `G:\My Drive\Keystone\Jobs\<job# name>\`.
   Read them there, run the scripts with the Estimator folder's Python (`.venv\Scripts\python.exe` in the folder
-  this skill is linked from, else `py -3`), and save the finished PDFs and `estimate.json` in the job's
-  `from-claude` folder. Keystone picks them up from there and asks before replacing an estimate. Don't change
+  this skill is linked from, else `py -3`), and save the finished PDFs and `estimate.json` straight into the
+  job's folder at `G:\My Drive\Keystone\Jobs\<job# name>\from-claude\` (make the folder if it isn't there).
+  That is a plain folder on disk: nothing to upload, and don't ask Hunter where to put them. If the job has a
+  Request.md that names another folder, use that one. Keystone picks them up from there and asks before replacing an estimate. Don't change
   anything else in the job folder.
 - **ChatGPT**: the job's files are whatever Hunter uploads or the Google Drive connector can read. Run the
   scripts in ChatGPT's own Python and give the PDFs and `estimate.json` back as downloads. Hunter drops them in
