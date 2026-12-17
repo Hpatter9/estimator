@@ -7,7 +7,7 @@ description: "Forefront Building + Restoration's estimating workflow. Drafts rec
 
 Turn a job into Forefront's documents:
 
-- **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
+- **Reconstruction Estimate**: the customer summary in a "pick your package" layout: price boxes with the 50/40/10 payments for the base and each package, what each package covers, a price-by-trade table, optional do-it-yourself credits, what the owner supplies, the timeline, then the work by trade with plain-English bullets and the exclusions.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Itemized Estimate**: Forefront's own room-by-room line items in our wording, with the floor plan and each
   room shaded. This is the line-item document that goes to adjusters and to customers who want line items.
@@ -237,6 +237,8 @@ shows none.
 - **Tackless strip**: the Xactimate "Carpet" line already includes tackless strip, so never add "Tackless
   strip - per LF" alongside new carpet. Use it only when the tack strip was removed but the carpet is being
   relaid or kept (e.g. "Lay existing carpet", or carpet cleaned and reinstalled).
+- **Insulation always gets its labor minimum.** Insulation on a repair is almost always small, so apply the
+  Labor minimums steps above to it on every job that has any insulation.
 - **Doors**: bypass (sliding) and interior doors are not detached for drywall or paint work; detach & reset
   them only when flooring is being replaced under them.
 - **Keep paint prep simple.** Don't list hardware detach & reset for painting (towel bars, mirrors, outlet and
