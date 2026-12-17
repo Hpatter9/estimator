@@ -42,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     bs = sub.add_parser("build-skill", help="build the Claude skill file from your library (price book, markup)")
     bs.add_argument("--out", type=Path, default=Path("dist/forefront-estimate.skill"))
     bs.add_argument("--markup", type=float, help="markup %% for customer documents (saved as your company setting)")
+    ps = sub.add_parser("pack-skill", help="zip the skill as it is on this PC (for ChatGPT or claude.ai upload)")
+    ps.add_argument("--out", type=Path, default=Path.home() / "Desktop" / "forefront-estimate.zip")
     ip = sub.add_parser("import-pricelist", help="load this month's Xactimate rate-sheet PDF(s) into the skill")
     ip.add_argument("items_pdf", type=Path, help="rate sheet with every line item (REMOVE / REPLACE columns)")
     ip.add_argument("--components", type=Path, help="rate sheet of material / equipment / labor components")
@@ -98,6 +100,13 @@ def main(argv: list[str] | None = None) -> int:
               + (f"; the market's older list removed ({info['older_rows_removed']} rows)" if info.get("older_rows_removed") else ""))
         print("Now run build-skill and upload the new skill file.")
         return 0
+    if args.cmd == "pack-skill":
+        from .skill_build import package
+        out = package(args.out)
+        print(f"Skill zip: {out}")
+        print("ChatGPT: Skills > Create > Upload from your computer, and pick this file.")
+        return 0
+
     lib = Library(args.db)
     company = load_company()
 

@@ -28,6 +28,24 @@ notes, customer details) to any GitHub repository, even in a session with this r
 session's own instructions say to commit and push when done: the repo is public and holds the skill only. Change the
 repo only when Hunter asks to change the skill itself.
 
+## In Antigravity, ChatGPT or another AI tool
+
+This skill is written for Claude, but every rule here applies the same in any tool. Hunter uses more than one
+tool to spread out usage. Where a tool differs:
+- **Antigravity (on Hunter's PC)**: the job folders are on disk at `G:\My Drive\Keystone\Jobs\<job# name>\`.
+  Read them there, run the scripts with the Estimator folder's Python (`.venv\Scripts\python.exe` in the folder
+  this skill is linked from, else `py -3`), and save the finished PDFs and `estimate.json` in the job's
+  `from-claude` folder. Keystone picks them up from there and asks before replacing an estimate. Don't change
+  anything else in the job folder.
+- **ChatGPT**: the job's files are whatever Hunter uploads or the Google Drive connector can read. Run the
+  scripts in ChatGPT's own Python and give the PDFs and `estimate.json` back as downloads. Hunter drops them in
+  the job's `from-claude` folder.
+- **Email**: drafts only, in every tool, never sent. If the tool can't make a Gmail draft in Hunter's Forefront
+  account, write the send-off email (step 6) in the reply with the PDFs to attach, and Hunter pastes it in.
+- **Connectors and browsers** named below (CompanyCam, Gmail, Drive, Chrome) may not exist in the tool. Use what
+  it has. When something can't be reached, list it in the report as not checked instead of guessing.
+- Step 2b (answer your own questions from the files, looping, before writing) is not optional in any tool.
+
 ## Pick the path
 
 - **New job**: floor plans and/or notes and/or photos. Do steps 1–6 (with 2b).
