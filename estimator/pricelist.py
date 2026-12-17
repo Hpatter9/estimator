@@ -132,7 +132,47 @@ def merge_csv(rows: list[dict], path: Path, price_list: str) -> None:
     write_csv(old + rows, path)
 
 
-def import_pricelist(items_pdf: Path, components_pdf: Path | None, out_dir: Path) -> dict:
+TS_HEAD = re.compile(r"^\s*([A-Z]{3})\s+(\S+)\s+(.+?)\s*$")
+TS_QTY = re.compile(rf"^\s*([\d,]+\.\d{{3}})\s+([A-Z]{{1,3}})\s+([\d,]+\.\d\d)\s+\$?{NUM}\s+\$?{NUM}\s+\$?{NUM}\s*$")
+
+
+def parse_trade_summary(text: str) -> list[dict]:
+    """Xactimate's Trade Summary for the rate sheet: per item its code, labor hours and material cost for the sample
+    quantity, turned into hours and material per unit (how a price splits into labor and material)."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    out: dict[tuple[str, str], dict] = {}
+    for a, b in zip(lines, lines[1:]):
+        h, q = TS_HEAD.match(a), TS_QTY.match(b)
+        if not h or not q:
+            continue
+        units = _f(q.group(1))
+        if units <= 0:
+            continue
+        desc, unit = h.group(3).strip(), q.group(2)
+        out[(desc.lower(), unit)] = {"code": f"{h.group(1)} {h.group(2)}", "description": desc, "unit": unit,
+                                     "hours_per_unit": round(_f(q.group(3)) / units, 4),
+                                     "material_per_unit": round(_f(q.group(4)) / units, 2)}
+    return sorted(out.values(), key=lambda r: (r["code"], r["description"]))
+
+
+def _market(name: str) -> str:
+    """CODE8X_DEC26 -> CODE8X: the market a list is for (a newer month replaces the older one)."""
+    return name.split("_")[0]
+
+
+def drop_older_lists(path: Path, price_list: str) -> int:
+    """Removes the same market's other months (CODE8X_OCT26 once CODE8X_DEC26 is in). Returns rows removed."""
+    if not path.exists():
+        return 0
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    keep = [r for r in rows if not (r.get("price_list") and r["price_list"] != price_list and _market(r["price_list"]) == _market(price_list))]
+    if len(keep) != len(rows) and keep:
+        write_csv(keep, path)
+    return len(rows) - len(keep)
+
+
+def import_pricelist(items_pdf: Path, components_pdf: Path | None, out_dir: Path, trade_pdf: Path | None = None) -> dict:
     text = pdf_text(items_pdf)
     m = PRICE_LIST.search(text)
     price_list = m.group(1) if m else items_pdf.stem
@@ -144,4 +184,11 @@ def import_pricelist(items_pdf: Path, components_pdf: Path | None, out_dir: Path
         comps = [{**c, "price_list": price_list} for c in parse_components(pdf_text(components_pdf))]
         merge_csv(comps, out_dir / "component_costs.csv", price_list)
         info["components"] = len(comps)
+    if trade_pdf:
+        trade = [{**t, "price_list": price_list} for t in parse_trade_summary(pdf_text(trade_pdf))]
+        if trade:
+            merge_csv(trade, out_dir / "trade_summary.csv", price_list)
+        info["trade_summary"] = len(trade)
+    # The month before (CODE8X_OCT26 once CODE8X_DEC26 is loaded) goes: only one list per market is priced from.
+    info["older_rows_removed"] = sum(drop_older_lists(out_dir / f, price_list) for f in ("xactimate_prices.csv", "component_costs.csv", "trade_summary.csv"))
     return info

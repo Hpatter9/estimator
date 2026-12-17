@@ -9,6 +9,7 @@
                                                              # Xactimate PDF -> your Estimate + Agreement
   python -m estimator export output/job.json --format agreement   # re-export an edited estimate
   python -m estimator markup                                 # your markup on past jobs
+  python -m estimator refresh-prices                         # price book: recent prices + yearly increase
   python -m estimator build-skill                            # -> dist/forefront-estimate.skill for Claude
   python -m estimator import-pricelist PRICELIST_DENVER.pdf --components PRICELIST_DENVER_COMPONENTS.pdf
                                                              # this month's Xactimate prices -> the skill
@@ -37,12 +38,16 @@ def main(argv: list[str] | None = None) -> int:
                      help="never call Claude: Xactimate PDFs only (free); other PDFs are skipped")
 
     sub.add_parser("list", help="list what's in the library")
+    sub.add_parser("refresh-prices", help="rebuild the skill's price book from your library: recent prices and your yearly price increase")
     bs = sub.add_parser("build-skill", help="build the Claude skill file from your library (price book, markup)")
     bs.add_argument("--out", type=Path, default=Path("dist/forefront-estimate.skill"))
     bs.add_argument("--markup", type=float, help="markup %% for customer documents (saved as your company setting)")
+    ps = sub.add_parser("pack-skill", help="zip the skill as it is on this PC (for ChatGPT or claude.ai upload)")
+    ps.add_argument("--out", type=Path, default=Path.home() / "Desktop" / "forefront-estimate.zip")
     ip = sub.add_parser("import-pricelist", help="load this month's Xactimate rate-sheet PDF(s) into the skill")
     ip.add_argument("items_pdf", type=Path, help="rate sheet with every line item (REMOVE / REPLACE columns)")
     ip.add_argument("--components", type=Path, help="rate sheet of material / equipment / labor components")
+    ip.add_argument("--trade-summary", type=Path, help="Trade Summary PDF of the same rate sheet (labor hours and material per item)")
     sub.add_parser("markup", help="show how much you marked up past customer documents over the Xactimate")
     pr = sub.add_parser("prices", help="show your price book")
     pr.add_argument("--search", default="")
@@ -88,11 +93,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "import-pricelist":
         from .pricelist import import_pricelist
         from .skill_build import SKILL
-        info = import_pricelist(args.items_pdf, args.components, SKILL / "references")
+        info = import_pricelist(args.items_pdf, args.components, SKILL / "references", args.trade_summary)
         print(f"{info['price_list']}: {info['list_items']} line items -> {info['rows']} price rows"
-              + (f", {info['components']} components" if "components" in info else ""))
+              + (f", {info['components']} components" if "components" in info else "")
+              + (f", {info['trade_summary']} trade-summary items" if "trade_summary" in info else "")
+              + (f"; the market's older list removed ({info['older_rows_removed']} rows)" if info.get("older_rows_removed") else ""))
         print("Now run build-skill and upload the new skill file.")
         return 0
+    if args.cmd == "pack-skill":
+        from .skill_build import package
+        out = package(args.out)
+        print(f"Skill zip: {out}")
+        print("Upload it in Claude (Settings > Capabilities > Skills) and in ChatGPT (Skills > Create > Upload from your computer).")
+        return 0
+
     lib = Library(args.db)
     company = load_company()
 
@@ -108,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"#{r['id']:<4} {r['title'] or r['source_file']:<45} {r['loss_type'] or '':<12} ${r['grand_total']:>12,.2f}")
         styles = lib.list_style_examples()
         print(f"\n{lib.count()} estimates, {len(styles)} customer documents (style examples).")
+        return 0
+
+    if args.cmd == "refresh-prices":
+        from .skill_build import refresh_prices
+        info = refresh_prices(lib, company)
+        print(f"Price book: {info['line_items']} line items from {info['estimates']} estimates, newest {info['as_of']}.")
+        print(f"Your prices have gone up about {info['trend_pct_per_year']:.1f}% a year; items not charged in the last year are raised by that.")
         return 0
 
     if args.cmd == "build-skill":

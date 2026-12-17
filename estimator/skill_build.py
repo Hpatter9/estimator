@@ -17,6 +17,7 @@ import re
 import statistics
 import zipfile
 from collections import Counter, defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -140,8 +141,46 @@ def generated_read_esx() -> str:
 
 # ---------------- price book from the local library ----------------
 
-def price_book_rows(library) -> list[dict]:
-    """Every distinct line item with the prices you've charged. No customer data."""
+def _as_date(d) -> date | None:
+    if isinstance(d, date):
+        return d
+    try:
+        return date.fromisoformat(str(d)[:10])
+    except ValueError:
+        return None
+
+
+def price_trend(uses_by_item: dict, min_uses: int = 3) -> float:
+    """How much Forefront's prices have gone up per year, from its own estimates: for every item charged in two or more
+    calendar years, the change in its median price from one year to the next, weighted by how often it was used and
+    averaged per year. 0.035 means about 3.5% a year. 0.0 when there isn't enough history."""
+    num = den = 0.0
+    for uses in uses_by_item.values():
+        by_year: dict[int, list[float]] = defaultdict(list)
+        for price, d in uses:
+            if d:
+                by_year[d.year].append(price)
+        years = sorted(y for y, ps in by_year.items() if len(ps) >= 1)
+        if len(uses) < min_uses or len(years) < 2:
+            continue
+        for a, b in zip(years, years[1:]):
+            pa, pb = statistics.median(by_year[a]), statistics.median(by_year[b])
+            if pa <= 0:
+                continue
+            yearly = (pb / pa) ** (1 / (b - a)) - 1
+            if abs(yearly) > 0.5:  # a different item under the same words, not inflation
+                continue
+            w = min(len(by_year[a]), len(by_year[b]))
+            num += yearly * w
+            den += w
+    return round(num / den, 4) if den else 0.0
+
+
+def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dict]:
+    """Every distinct line item with the prices you've charged, and when (no customer data). Besides the all-time
+    median: `recent_price`, the median over the 12 months before your newest estimate; `last_used`; and `now_price`,
+    what to charge today: the recent price, or for an item not charged in the last year its latest price raised by your
+    own yearly price increase for the time since. Returns the rows and {as_of, trend_pct_per_year}."""
     groups: dict[tuple[str, str], list] = defaultdict(list)
     trade_votes: dict[tuple[str, str], Counter] = defaultdict(Counter)
     for r in library.list():
@@ -150,22 +189,37 @@ def price_book_rows(library) -> list[dict]:
             if item.unit_price <= 0:
                 continue
             key = (_norm(item.description), item.unit.upper())
-            groups[key].append((item.description, item.unit_price, item.quantity, est.estimate_date))
+            groups[key].append((item.description, item.unit_price, item.quantity, _as_date(est.estimate_date)))
             if item.group:
                 trade_votes[key][item.group] += 1
+    dated = [u[3] for uses in groups.values() for u in uses if u[3]]
+    as_of = max(dated) if dated else (today or date.today())
+    today = today or date.today()
+    trend = price_trend({k: [(u[1], u[3]) for u in uses] for k, uses in groups.items()})
+    year_ago = as_of - timedelta(days=365)
     rows = []
     for key, uses in groups.items():
         prices = [u[1] for u in uses]
-        latest = max(uses, key=lambda u: str(u[3]))
+        latest = max(uses, key=lambda u: u[3] or date.min)
+        recent = [u[1] for u in uses if u[3] and u[3] >= year_ago]
+        last = latest[3]
+        if recent:
+            now = statistics.median(recent)
+        else:
+            years = max(0.0, ((today - last).days / 365.25)) if last else 0.0
+            now = latest[1] * (1 + trend) ** years
         rows.append({
             "description": latest[0], "unit": key[1],
             "median_price": round(statistics.median(prices), 2), "latest_price": round(latest[1], 2),
             "min_price": round(min(prices), 2), "max_price": round(max(prices), 2),
             "times_used": len(uses), "typical_qty": round(statistics.median(u[2] for u in uses), 2),
             "xactimate_group": trade_votes[key].most_common(1)[0][0] if trade_votes[key] else "",
+            "recent_price": round(statistics.median(recent), 2) if recent else "",
+            "last_used": last.isoformat() if last else "",
+            "now_price": round(now, 2),
         })
     rows.sort(key=lambda r: (-r["times_used"], r["description"]))
-    return rows
+    return rows, {"as_of": as_of.isoformat(), "trend_pct_per_year": round(trend * 100, 2)}
 
 
 def _norm(d: str) -> str:
@@ -173,7 +227,7 @@ def _norm(d: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9/\"' ]+", " ", d)).strip()
 
 
-def write_price_book(rows: list[dict], out_dir: Path, markup: float | None, n_estimates: int) -> None:
+def write_price_book(rows: list[dict], out_dir: Path, markup: float | None, n_estimates: int, history: dict | None = None) -> None:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()) if rows else ["description"])
     w.writeheader()
@@ -185,16 +239,20 @@ def write_price_book(rows: list[dict], out_dir: Path, markup: float | None, n_es
         by_group[r["xactimate_group"] or "Other"].append(r)
     lines = ["# Most-used line items", "",
              f"From {n_estimates} past Xactimate estimates. The full list is price_book.csv; search it with "
-             "`python scripts/price_lookup.py <words>`. Prices are per unit, before O&P.", ""]
+             "`python scripts/price_lookup.py <words>`. Prices are per unit, before O&P. \"Price now\" is what to charge "
+             "today (the last 12 months, or older prices raised by Forefront's own yearly increase).", ""]
+    if history:
+        lines += [f"Prices as of {history['as_of']}; Forefront's prices have risen about "
+                  f"**{history['trend_pct_per_year']:.1f}% a year**.", ""]
     if markup is not None:
         lines += [f"Typical markup of customer documents over the Xactimate: **{markup:.1f}%**.", ""]
     for group in sorted(by_group, key=lambda g: -sum(r["times_used"] for r in by_group[g])):
-        lines += [f"## {group}", "", "| Item | Unit | Typical price | Used |", "|---|---|---|---|"]
-        lines += [f"| {r['description']} | {r['unit']} | ${r['median_price']:,.2f} | {r['times_used']}x |"
+        lines += [f"## {group}", "", "| Item | Unit | Price now | Used |", "|---|---|---|---|"]
+        lines += [f"| {r['description']} | {r['unit']} | ${float(r.get('now_price') or r['median_price']):,.2f} | {r['times_used']}x |"
                   for r in by_group[group]]
         lines.append("")
     (out_dir / "common_items.md").write_text("\n".join(lines), encoding="utf-8")
-    meta = {"estimates": n_estimates, "line_items": len(rows), "markup_pct": markup}
+    meta = {"estimates": n_estimates, "line_items": len(rows), "markup_pct": markup, **(history or {})}
     (out_dir / "price_book_info.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 
@@ -221,13 +279,25 @@ def build(library, company, out: Path) -> dict:
     shutil.copytree(SKILL, stage, ignore=shutil.ignore_patterns("__pycache__", "_*"))
     (stage / "scripts" / "read_xactimate.py").write_text(generated_read_xactimate(), encoding="utf-8")
     (stage / "scripts" / "read_esx.py").write_text(generated_read_esx(), encoding="utf-8")
-    rows = price_book_rows(library)
+    rows, history = price_book_rows(library)
     markup = company.markup_pct if company.markup_pct is not None else suggested(library)
     if rows:
-        write_price_book(rows, stage / "references", markup, library.count())
+        write_price_book(rows, stage / "references", markup, library.count(), history)
     company_data = json.loads(company.model_dump_json())
     company_data["markup_pct"] = default_markup(library, company)
     (stage / "assets" / "company.json").write_text(json.dumps(company_data, indent=2, ensure_ascii=False),
                                                    encoding="utf-8")
     package(out, stage)
     return {"line_items": len(rows), "estimates": library.count(), "markup": company_data["markup_pct"], "file": out}
+
+
+def refresh_prices(library, company, refs: Path = SKILL / "references") -> dict:
+    """Rebuilds the price book in the skill folder itself (the one Keystone and Claude read) from the library on this
+    PC: recent prices, last used dates and the yearly increase. Run after importing new estimates, or monthly."""
+    from .markup import suggested
+    rows, history = price_book_rows(library)
+    if not rows:
+        return {"line_items": 0, "estimates": library.count(), **history}
+    markup = company.markup_pct if company.markup_pct is not None else suggested(library)
+    write_price_book(rows, refs, markup, library.count(), history)
+    return {"line_items": len(rows), "estimates": library.count(), **history}

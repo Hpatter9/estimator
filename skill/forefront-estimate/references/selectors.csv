@@ -1,0 +1,51 @@
+description,cat,sel,unit
+Dishwasher - Detach & reset,APP,DWRS,EA
+Garbage disposal / disposer - Detach & reset,APP,GDRS,EA
+Refrigerator - Remove & reset,APP,RFRS,EA
+Range - electric - Remove & reset,APP,RGRS,EA
+Countertop - solid surface/granite - Detach & reset,CAB,CTSSRS,SF
+Cabinetry - full height unit,CAB,FH,LF
+Cabinetry - lower (base) units,CAB,LOW,LF
+Medicine cabinet,CAB,MC,EA
+Vanity with cultured marble or solid surface top,CAB,VANCS,LF
+Clean floor - tile - Light clean,CLN,FCT-,SF
+Final cleaning - construction - Residential,CLN,FINALR,SF
+Content Manipulation charge - per hour,CON,LAB,HR
+Protect contents - Cover with plastic,CON,PROT,SF
+Floor protection - heavy paper and tape,DMO,MASKSFP,SF
+Haul debris - per pickup truck load - including dump fees,DMO,PU,EA
+Bypass mirrored door set,DOR,BPMIR,EA
+Interior door - Reset - slab only,DOR,DOR-R,EA
+Interior door - Detach & reset - slab only,DOR,DOR-RS,EA
+"Drywall patch / small repair, ready for paint",DRY,PATCH,EA
+Texture drywall - machine - knockdown,DRY,TEXMK,SF
+Tile floor covering,FCT,AV,SF
+"1/4"" Cement board",FCT,BCEM1/4,SF
+Grout sealer,FCT,SEALG,SF
+Vinyl plank flooring,FCV,PLK,SF
+Floor preparation for resilient flooring - Heavy,FCV,PREP+,SF
+Vapor barrier - visqueen - 6mil,FCW,BARRV,SF
+T- molding - for wood flooring,FCW,LAMT,LF
+"Baseboard - 3 1/4"" MDF - flat profile",FNC,B3M,LF
+Baseboard - Detach & reset,FNC,BRS,LF
+Shower curtain rod - Reset,FNH,SRODRS,EA
+Toilet paper holder,FNH,TP,EA
+"Baseboard heat cover - steam/hot water - 61""- 84"" long",HVC,BBHC7,EA
+Caulking - silicone,MPR,CLKS,LF
+Sink faucet - Kitchen,PLM,FAU,EA
+P-trap assembly - Detach & reset,PLM,PTRAPRS,EA
+Sink - double basin - Detach & reset,PLM,SNKDRS,EA
+Angle stop valve,PLM,STOP,EA
+Plumbing fixture supply line,PLM,SUP,EA
+Shower faucet,PLM,SWFAU,EA
+Toilet - Reset,PLM,TLTR,EA
+Paint baseboard - one coat,PNT,B,LF
+Mask and cover large light fixture,PNT,MASKL,EA
+Mask the floor per square foot - plastic and tape - 4 mil,PNT,MASKSF,SF
+Paint the walls - one coat,PNT,P,SF
+Seal/prime (1 coat) then paint (1 coat) the surface area,PNT,SP,SF
+Ceramic/porcelain tile,TIL,AV,SF
+"1/2"" Cement board",TIL,BCEM1/2,SF
+Tile - metal trim - stainless/brass- to 9/16 - High grade,TIL,MTS+,LF
+Waterproof membrane - liquid - tile underlayment,TIL,SWRLM,SF
+Tile tub surround - up to 60 SF,TIL,TUB,EA

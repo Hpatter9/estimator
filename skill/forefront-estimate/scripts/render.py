@@ -2,13 +2,14 @@
 """Turn estimate.json into Forefront's documents (needs only reportlab, which Claude's sandbox has).
 
     python render.py estimate.json --out /mnt/user-data/outputs
-    python render.py estimate.json --out out --only estimate          # estimate | agreement | xactimate
+    python render.py estimate.json --out out --only estimate          # estimate | agreement | xactimate | itemized
     python render.py estimate.json --out out --only selections        # the Material Selection Approval sheet
 
 Writes:
     <Last Name> - Reconstruction Estimate.pdf   trades with O&P-inclusive totals, bullets, exclusions, billing
     <Last Name> - Reconstruction Agreement.pdf  same scope + material selections, waivers, terms, signature
     <Last Name> - Xactimate Estimate.pdf        Xactimate-format estimate (Forefront letterhead, rooms, recaps, sketch)
+    <Last Name> - Itemized Estimate.pdf             Forefront's own room-by-room line items, our wording, floor plan in it
     <Last Name> - Material Selection Approval.pdf   only with --only selections: the owner's sign-off on finishes
 
 and prints the totals. The JSON format is in references/estimate_format.md.
@@ -46,7 +47,7 @@ RULE = colors.HexColor("#c9d2dc")
 SKY = colors.HexColor("#4a90c2")
 LIGHT = colors.HexColor("#d5dde6")
 
-TRADE_ORDER = ["Demolition & General Conditions", "Insulation & Drywall", "Insulation", "Drywall", "Cabinetry & Vanities",
+TRADE_ORDER = ["Demolition & General Conditions", "Framing", "Insulation & Drywall", "Insulation", "Drywall", "Tile & Waterproofing", "FRP Wall Panels", "Cabinetry & Vanities",
                "Plumbing / Shower", "Plumbing", "Electrical", "Flooring", "Finish Carpentry / Trim", "Appliances",
                "Painting", "Customer Selections"]
 
@@ -101,6 +102,9 @@ class Job:
         self.tax_pct = float(data.get("tax_pct", 0) or 0)
         self.sections = data.get("sections", [])
         self.options = list(dict.fromkeys(s.get("option", "") for s in self.sections if s.get("option")))
+        # "units": true -> each option is a unit/area included in the total (one bid split by tenant),
+        # not an optional add-on; an empty base scope is dropped.
+        self.units = bool(data.get("units")) and bool(self.options)
         when = data.get("date")
         self.date = date.fromisoformat(when) if when else date.today()
 
@@ -130,6 +134,8 @@ class Job:
         scope_text = {s.get("option", ""): s for s in self.d.get("scopes", [])}
         out = []
         for option in ["", *self.options]:
+            if self.units and not option and not any(True for _ in self.items("")):
+                continue
             by_trade = defaultdict(list)
             for _, i in self.items(option):
                 by_trade[i.get("trade") or "Demolition & General Conditions"].append(i)
@@ -144,7 +150,8 @@ class Job:
             areas = st.get("areas") or ", ".join(dict.fromkeys(
                 s["name"] for s in self.sections if s.get("option", "") == option
                 and not any(w in s["name"].lower() for w in ("general conditions", "labor minimum"))))
-            out.append({"option": option, "title": "Base Scope" if not option else f"Optional — {option}",
+            title = (option or "General") if self.units else ("Base Scope" if not option else f"Optional — {option}")
+            out.append({"option": option, "title": title, "unit": self.units,
                         "total": r2(sum(t["total"] for t in trades)), "areas": areas,
                         "description": st.get("description", ""), "trades": trades})
         return out
@@ -305,7 +312,7 @@ def scope_flowables(scope: dict, has_options: bool, agreement: bool) -> list:
         if scope["areas"]:
             out.append(Paragraph(esc(scope["areas"].rstrip(".")) + ".", S("areas", textColor=colors.HexColor("#5a6672"),
                                                                          spaceBefore=4, spaceAfter=4)))
-        if scope["option"]:
+        if scope["option"] and not scope.get("unit"):
             word = "Total Agreement Amount" if agreement else "Total Job Price"
             out.append(Paragraph(esc(scope["description"] or f"Optional add-on. Priced separately. This section is "
                                      f"not included in the {word} unless accepted."), NOTE))
@@ -371,7 +378,8 @@ def render_estimate(job: Job, company: dict, path: Path):
     """"Pick your package" layout: price boxes with payments up front, what each package covers, price by trade,
     do-it-yourself credits, what the owner supplies, timeline, then the work by trade and the exclusions."""
     d, scopes = job.d, job.scopes()
-    base, opts = scopes[0], scopes[1:]
+    units = job.units
+    base, opts = scopes[0], ([] if units else scopes[1:])
     billing = company.get("billing", [])
     pcts = [b["pct"] for b in billing]
     numbers = d.get("estimate_numbers") or ([d["estimate_number"]] if d.get("estimate_number") else [])
@@ -383,7 +391,7 @@ def render_estimate(job: Job, company: dict, path: Path):
 
     # packages: base, base + each option (when there are two or three), everything
     if not opts:
-        packs = [("Total Job Price", [base])]
+        packs = [("Total Job Price", scopes if units else [base])]
     else:
         packs = [("Base", [base])]
         if len(opts) > 1 and len(opts) <= 3:
@@ -439,6 +447,13 @@ def render_estimate(job: Job, company: dict, path: Path):
         story.append(_grid(rows, [WIDTH - tw * len(cols)] + [tw] * len(cols),
                            [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)]))
 
+    if units:  # one bid split by unit: show each unit's share by trade
+        story.append(Paragraph("Price by unit", H2))
+        rows = [[Paragraph("<b>UNIT</b>", S("uh", fontSize=7, textColor=MUTED)), Paragraph("<b>PRICE</b>", S("uh2", fontSize=7, textColor=MUTED, alignment=TA_RIGHT))]]
+        rows += [[s["title"], money(s["total"])] for s in scopes] + [["Total Job Price", money(r2(sum(s["total"] for s in scopes)))]]
+        story.append(_grid(rows, [WIDTH - 1.4 * inch, 1.4 * inch],
+                           [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)]))
+
     # do-it-yourself credits: items flagged "owner_can_do": "<label>"
     diy = defaultdict(float)
     for _, i in job.items(""):
@@ -467,9 +482,10 @@ def render_estimate(job: Job, company: dict, path: Path):
     # the work, by trade
     for s in scopes:
         story.append(CondPageBreak(2 * inch))
-        story.append(Paragraph(("The work \u2014 " + (f"Option: {s['option']}" if s["option"] else "Base scope"))
+        story.append(Paragraph(f"The work \u2014 {s['title']}" if units else
+                               ("The work \u2014 " + (f"Option: {s['option']}" if s["option"] else "Base scope"))
                                if opts else "The work", H2))
-        if s["option"] and s["areas"]:
+        if s["option"] and s["areas"] and not units:
             story.append(Paragraph(esc(s["areas"].rstrip(".")) + ". " + esc(s["description"] or
                          "Optional add-on, priced separately and only included if you choose it."), NOTE))
         for t in s["trades"]:
@@ -555,8 +571,12 @@ def render_agreement(job: Job, company: dict, path: Path):
         story += selection_flowables(sels, company)
 
     story += exclusions(company, "agreement", agreement=True)
-    rows = [("Scope of work" if not s["option"] else f"Optional: {s['option']}", money(s["total"])) for s in scopes]
-    total = scopes[0]["total"]
+    if job.units:
+        rows = [(s["title"], money(s["total"])) for s in scopes]
+        total = r2(sum(s["total"] for s in scopes))
+    else:
+        rows = [("Scope of work" if not s["option"] else f"Optional: {s['option']}", money(s["total"])) for s in scopes]
+        total = scopes[0]["total"]
     rows.append(("Total Agreement Amount", money(total)))
     pcts = [b["pct"] for b in company.get("billing", [])]
     bill = [(f"{b['label']} ({b['pct']:g}%)", money(v)) for b, v in zip(company.get("billing", []), payments(total, pcts))]
@@ -585,6 +605,7 @@ def render_agreement(job: Job, company: dict, path: Path):
 # Laid out like Forefront's real Xactimate exports (see xactimate_pdf.py).
 
 from xactimate_pdf import render_xactimate  # noqa: E402
+from itemized_pdf import render_itemized  # noqa: E402
 
 
 # ---------------------------------------------------------------- main
@@ -597,7 +618,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("estimate", type=Path)
     p.add_argument("--out", type=Path, default=Path("."))
-    p.add_argument("--only", default="estimate,agreement,xactimate")
+    p.add_argument("--only", default="estimate,agreement,xactimate,itemized")
     p.add_argument("--company", type=Path, default=ASSETS / "company.json")
     a = p.parse_args(argv)
 
@@ -624,6 +645,11 @@ def main(argv=None) -> int:
     if "xactimate" in wanted:
         written.append(a.out / f"{stem} - Xactimate Estimate.pdf")
         render_xactimate(job, company, written[-1])
+    if "itemized" in wanted:
+        # Forefront's own line-item layout (room by room, our wording, floor plan in it). The Xactimate-format PDF
+        # above stays available for anyone who needs that layout.
+        written.append(a.out / f"{stem} - Itemized Estimate.pdf")
+        render_itemized(job, company, written[-1])
     if "selections" in wanted:
         if not data.get("selections"):
             print("! --only selections: estimate.json has no selections, so no sign-off sheet was written.", file=sys.stderr)
@@ -642,7 +668,7 @@ def main(argv=None) -> int:
         print(f"{len(est)} items priced without price-book history: " + "; ".join(est[:12]))
     for f in written:
         print(f"-> {f}")
-    core = [f for f in written if not f.name.endswith("Material Selection Approval.pdf")]
+    core = [f for f in written if not f.name.endswith(("Material Selection Approval.pdf", "Itemized Estimate.pdf"))]
     if len(core) < 3 and wanted & {"estimate", "agreement", "xactimate"}:
         print(f"Note: only {len(core)} of 3 documents written (--only {a.only}).")
     return 0

@@ -58,6 +58,9 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   unit, before O&P) and `trade` (see house_style.md). Optional: `tax`, `note`, `price_source`
   ("price_list" from the current Xactimate list, "price_book" from history, "estimated", or "xactimate" when it
   came from an existing Xactimate PDF).
+- **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
+  each gets its own section and subtotal, and all of them add into the Total Job Price instead of being optional
+  add-ons. An empty base scope is left out.
 - **trades**: the customer bullets, one entry per trade per option. A trade without an entry falls back to its
   line-item descriptions, which reads badly, so write one for every trade that has items.
 - **scopes**: the "areas" line under Base Scope / each optional add-on (only printed when there are add-ons).
@@ -117,3 +120,43 @@ SY Flooring, LF Ceil. Perimeter, SF Ceiling, SF Floor, LF Floor Perimeter, Heigh
 `ceiling_sf` (defaults to floor_sf) and `ceiling_perimeter_lf` (defaults to floor_perimeter_lf).
 
 Items whose description starts with "Remove" or "Tear out" show their price in REMOVE; everything else in REPLACE.
+
+## The Itemized Estimate (Forefront's own line-item layout)
+
+`render.py` also writes `<Last Name> - Itemized Estimate.pdf` (`--only itemized` for just that one). It is the
+line-item document in Forefront's own layout and wording: cover with the floor plans and each room's total, each
+level with its plan, each room with its measurements and its lines under trade headings (the item `note` prints
+under the line as the reason), then totals by trade. Same money as the Xactimate-format PDF. The Xactimate-format
+PDF is still written for anyone who needs that layout.
+
+**Wording.** Keep `description` exactly as the price files have it (prices, checks and the Xactimate-format PDF use
+it). The Itemized Estimate prints Forefront's wording from `references/our_wording.csv` (`scripts/our_wording.py`).
+For an item that isn't in that file, or reads badly, add `"our_description": "Install new vanity light"` on the
+item: action first, plain words, sizes and grades kept, nothing the original doesn't say.
+
+**The floor plan is always in it.** Fill `sketches` on every job that has a plan (DocuSketch's wall-measurement
+image per level, or Keystone's scan png), with `title` equal to the level name used in `level` / section `area`.
+
+**Shading each room.** Give every room its place on its level's plan so its section shows the plan with that room
+shaded:
+
+```json
+"sketches": [{"title": "1st Floor", "image": "/path/image_wall_measurements_1st floor.png",
+  "rooms": {
+    "Main Floor Bathroom": {"at": [0.80, 0.24]},
+    "Dining Room": {"at": [0.35, 0.67], "cuts": [[0.43, 0.44, 0.55, 0.44]]},
+    "Kitchen": {"area": [[0.55, 0.40], [0.88, 0.40], [0.88, 0.85], [0.55, 0.85]]}
+  }}]
+```
+
+Keys are the section names. Numbers are fractions of the picture from its top left (x across, y down). Look at the
+plan image to choose them:
+- `at`: a point on open floor inside the room (not on a label or a number). The room fills out to its walls. A list
+  of points fills several pieces of one room.
+- `cuts`: straight lines that close an open side, for an open-plan room with no wall where it meets the next one
+  (x1, y1, x2, y2). Without one the fill runs into the next room.
+- `area`: the room's corners instead, when filling can't work (stairs, a kitchen crossed by cabinet lines).
+
+Check each one before rendering: `python scripts/highlight_room.py <image> '{"at": [0.8, 0.24]}' /tmp/check.png`
+and look at the result. If a fill leaks, the script marks a dot at the point instead; add a cut or use `area`.
+A room with no entry simply prints without the shaded plan.

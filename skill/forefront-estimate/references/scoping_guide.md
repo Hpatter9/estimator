@@ -28,8 +28,9 @@ built from them. Write them in Xactimate wording, using items from the price boo
 
 **General Conditions** (its own section, not a room): haul debris (per pickup truck load), dust containment
 for sanding, delivery fees for materials that need acclimation (wood), HVAC service after construction dust.
-- Residential supervision/project management only on large jobs (multiple floors or a long schedule). A
-  one-unit or few-room job doesn't get it.
+- No supervision / project management hours on residential jobs, whatever their size: never add "Residential
+  Supervision / Project Management - per hour" (Hunter's rule). Supervision hours belong only on commercial jobs
+  (an HOA's common areas, a commercial building), and only when the schedule is long enough to need it.
 - Masking and protection are not General Conditions: put "Mask and prep for paint", floor masking and floor
   protection in the room they protect (windows, sliders, fireplace, cabinets in that room).
 - Electrical is never "Electrician - per hour". Write the work as line items in the room where it happens:
@@ -37,6 +38,9 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
   "Detach & Reset Light fixture" per fixture, smoke/CO detectors, fan covers.
 
 **Each affected room**, as applicable:
+- Framing: check the bottom track/plate and stud ends in every open wall (photos and walk transcript). Rusted or
+  loose steel track, rusted stud ends, or rotted wood plates get their own Framing line items (SKILL.md,
+  "Framing under a flood cut"). Drywall items don't include them.
 - Drywall: mask wall (per LF), mask per SF for drywall work, drywall (hung, taped, ready for texture), tape joint
   for new to existing (per LF), texture to match, PVA primer before texture on skim coat areas.
 - Painting: mask/prep for paint, mask the floor, seal/prime then paint repaired area (two coats on patches),
@@ -46,11 +50,13 @@ for sanding, delivery fees for materials that need acclimation (wood), HVAC serv
   line includes it. Tackless strip only when the strip was pulled and the existing carpet is relaid.
 - Plumbing near any cabinet/vanity/toilet that's disturbed: R&R angle stops and supply lines, P-trap, detach &
   reset or reinstall fixtures.
+- Toilets: detach & reset (or reset, if mitigation already pulled it), never replace by default, even after a
+  Cat 3 loss. Porcelain cleans up and insurance generally won't pay for a new one unless it is cracked or broken.
 - Final cleaning - construction - Residential (floor SF of the room).
 - Contents: protect/cover or move out and back.
 
-Labor minimums appear when a trade's work is very small; Xactimate adds them. Add one only if past estimates
-for similar small scopes did.
+Labor minimums: always check every Xactimate category and add one where the category's labor falls short (SKILL.md,
+"Labor minimums"). Never add one to a category whose own labor already reaches its minimum.
 
 ## Prices
 
@@ -70,8 +76,9 @@ for similar small scopes did.
 
 ## When the scope is unclear
 
-Scope the most likely option, keep going, and add a plain question to `questions` (e.g. "Is the carpet pad wet,
-or only the carpet?"). Don't invent damage the notes, photos and measurements don't show.
+Scope the most likely option, keep going, and put it on the open-questions list. Before asking, go back through
+the photos, transcript, texts and notes for the answer (SKILL.md step 2b); only what they don't settle goes in
+`questions` (e.g. "Is the carpet pad wet, or only the carpet?"). Don't invent damage the notes, photos and measurements don't show.
 
 ## Photos
 
