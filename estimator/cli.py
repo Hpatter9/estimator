@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         from .skill_build import package
         out = package(args.out)
         print(f"Skill zip: {out}")
-        print("ChatGPT: Skills > Create > Upload from your computer, and pick this file.")
+        print("Upload it in Claude (Settings > Capabilities > Skills) and in ChatGPT (Skills > Create > Upload from your computer).")
         return 0
 
     lib = Library(args.db)
