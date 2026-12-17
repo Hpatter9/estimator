@@ -7,12 +7,7 @@ description: "Forefront Building + Restoration's estimating workflow. Drafts rec
 
 Turn a job into Forefront's documents:
 
-- **Reconstruction Estimate**: the customer estimate, laid out as on the Palmer job (Hunter's default, December
-  2026): "Pick your package" cards (Base, Base + each option, Everything, each with its 50/40/10 payments), what's
-  in each package, price by trade, items the owner can handle themselves and what they'd save, what the owner
-  supplies, the timeline, then the work by trade in plain-English bullets, and the exclusions. Fill `diy`,
-  `owner_supplies`, `timeline` and `scopes[].groups` for it (references/estimate_format.md). The Agreement still
-  has the older layout until it's redone to match.
+- **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
 - **Itemized Estimate**: Forefront's own room-by-room line items in our wording, with the floor plan and each
   room shaded. This is the line-item document that goes to adjusters and to customers who want line items.

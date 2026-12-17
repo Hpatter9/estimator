@@ -63,20 +63,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   add-ons. An empty base scope is left out.
 - **trades**: the customer bullets, one entry per trade per option. A trade without an entry falls back to its
   line-item descriptions, which reads badly, so write one for every trade that has items.
-- **scopes**: per option (`""` = base): `areas` (the line under each optional add-on, and its row in "What's in
-  each package"), `description` (replaces the default "Optional add-on..." line), and `groups`: the rows that
-  option gets in "What's in each package", e.g. `["Kitchen & Dining", "Hallway, Pantry, Laundry & Bathroom",
-  "Basement", "Project Costs"]` for the base scope. Without `groups` the base rows are its room sections (General
-  Conditions shows as "Project Costs").
-- **diy** (on a line item): a short name ("Dishwasher", "Washer and dryer") for something the owner could handle
-  themselves (detach before, reset after). Lines with the same name add up into one row of "Items you can handle
-  yourself", with what they'd save. Use it for appliances, contents and fixtures the owner can move or reset.
-- **owner_supplies**: list of what the owner is buying ("Pergo Outlast+ flooring and matching stair nosing").
-  Printed in the "You supply" box.
-- **timeline**: list, e.g. `["Start: About 2 weeks after approval", "On site: About 3 weeks"]`. Printed in the
-  "Timeline" box. Leave both out when there's nothing to say.
-- **estimate_layout**: leave out. `"classic"` prints the older Reconstruction Estimate (cost summary and billing
-  table); multi-unit jobs (`units`) always use it.
+- **scopes**: the "areas" line under Base Scope / each optional add-on (only printed when there are add-ons).
 - **intro**: the "How this estimate is organized." box; leave "" unless there are optional add-ons.
 - **markup_pct**: null uses the company default from assets/company.json. Applies to the customer documents
   only; the Xactimate-style PDF is at price-book prices.

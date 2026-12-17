@@ -6,7 +6,7 @@
     python render.py estimate.json --out out --only selections        # the Material Selection Approval sheet
 
 Writes:
-    <Last Name> - Reconstruction Estimate.pdf   pick-your-package cards, price by trade, the work, exclusions (Palmer layout)
+    <Last Name> - Reconstruction Estimate.pdf   trades with O&P-inclusive totals, bullets, exclusions, billing
     <Last Name> - Reconstruction Agreement.pdf  same scope + material selections, waivers, terms, signature
     <Last Name> - Xactimate Estimate.pdf        Xactimate-format estimate (Forefront letterhead, rooms, recaps, sketch)
     <Last Name> - Itemized Estimate.pdf             Forefront's own room-by-room line items, our wording, floor plan in it
@@ -47,7 +47,7 @@ RULE = colors.HexColor("#c9d2dc")
 SKY = colors.HexColor("#4a90c2")
 LIGHT = colors.HexColor("#d5dde6")
 
-TRADE_ORDER = ["Demolition & General Conditions", "Framing", "Insulation", "Insulation & Drywall", "Drywall", "Tile & Waterproofing", "FRP Wall Panels", "Cabinetry & Vanities",
+TRADE_ORDER = ["Demolition & General Conditions", "Framing", "Insulation", "Drywall", "Tile & Waterproofing", "FRP Wall Panels", "Cabinetry & Vanities",
                "Plumbing / Shower", "Plumbing", "Electrical", "Flooring", "Finish Carpentry / Trim", "Appliances",
                "Painting", "Customer Selections"]
 
@@ -327,7 +327,7 @@ def scope_flowables(scope: dict, has_options: bool, agreement: bool) -> list:
 
 
 def exclusions(company: dict, word: str, agreement: bool) -> list:
-    out = [Paragraph("What This Does Not Include", ParagraphStyle("h2k", parent=H2, keepWithNext=1))]
+    out = [Paragraph("What This Does Not Include", H2)]
     for e in company.get("exclusions", []):
         out += [Bullet(f"<b>{esc(e['lead'])}</b> {esc(e['text'].replace('{doc}', word))}", bar=agreement), Spacer(1, 2)]
     return out
@@ -335,200 +335,7 @@ def exclusions(company: dict, word: str, agreement: bool) -> list:
 
 # ---------------------------------------------------------------- Reconstruction Estimate
 
-GREEN = colors.HexColor("#2e7d4f")
-CARD_BLUE = colors.HexColor("#4a8fc6")
-
-
-def packages(scopes: list) -> list[dict]:
-    """Base, Base + each option, and Everything (with two or more options)."""
-    base, opts = scopes[0], scopes[1:]
-    if not opts:
-        return [{"name": "Total Job Price", "short": "Total", "total": base["total"], "has": {""}, "color": NAVY}]
-    out = [{"name": "Base", "short": "Base", "total": base["total"], "has": {""}, "color": NAVY}]
-    out += [{"name": f"Base + {o['option']}", "short": f"+{o['option']}", "total": r2(base["total"] + o["total"]),
-             "has": {"", o["option"]}, "color": CARD_BLUE} for o in opts]
-    if len(opts) > 1:
-        out.append({"name": "Everything", "short": "Everything", "total": r2(sum(x["total"] for x in scopes)),
-                    "has": {"", *(o["option"] for o in opts)}, "color": GREEN})
-    return out
-
-
-def package_cards(pkgs: list, billing: list) -> list:
-    pcts = [b["pct"] for b in billing]
-    white = dict(textColor=colors.white)
-    cells = []
-    for p in pkgs:
-        lines = [Paragraph(f"<b>{esc(p['name'])}</b>", S("pn", fontSize=8.5, leading=11, **white)),
-                 Paragraph(f"<b>{money(p['total'])}</b>", S("pt", fontSize=17, leading=22, spaceBefore=2, spaceAfter=4, **white))]
-        lines += [Paragraph(f"{esc(b['short'])} ({b['pct']:g}%)<br/>{money(v)}", S("pb", fontSize=7, leading=9, spaceAfter=2,
-                                                                                   textColor=colors.HexColor("#e8eef4")))
-                  for b, v in zip(billing, payments(p["total"], pcts))]
-        cells.append(lines)
-    per = 4
-    out = []
-    for k in range(0, len(cells), per):
-        row = cells[k:k + per]
-        colors_row = [p["color"] for p in pkgs[k:k + per]]
-        n = len(row) if len(cells) <= per else per
-        row += [""] * (n - len(row))
-        gap = 6
-        w = (WIDTH - gap * (n - 1)) / n
-        data, widths, style = [[]], [], [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 8),
-                                         ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]
-        for i, c in enumerate(row):
-            if i:
-                data[0].append("")
-                widths.append(gap)
-            col = len(data[0])
-            data[0].append(c)
-            widths.append(w)
-            if i < len(colors_row):
-                style += [("BACKGROUND", (col, 0), (col, 0), colors_row[i]), ("LEFTPADDING", (col, 0), (col, 0), 8)]
-        t = Table(data, colWidths=widths)
-        t.setStyle(TableStyle(style))
-        out += [t, Spacer(1, 6)]
-    return out
-
-
-def grid(head: list, rows: list, widths: list, total_row: bool = False, center_from: int = 1) -> Table:
-    """A plain table: small caps header, thin rules, optional bold last row."""
-    hs = [S("gh", fontSize=6.5, leading=9, textColor=MUTED, alignment=TA_RIGHT if i >= center_from else 0)
-          for i in range(len(head))]
-    data = [[Paragraph(esc(h).upper(), hs[i]) for i, h in enumerate(head)]]
-    for r, row in enumerate(rows):
-        last = total_row and r == len(rows) - 1
-        data.append([Paragraph(f"<b>{esc(v)}</b>" if last else esc(v),
-                               S("gc", fontSize=9 if last else 8, leading=12, alignment=TA_RIGHT if i >= center_from else 0,
-                                 textColor=GREEN if v == "Yes" else MUTED if v == "—" else INK)) for i, v in enumerate(row)])
-    t = Table(data, colWidths=widths, repeatRows=1)
-    st = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, 0), 1, NAVY),
-          ("LINEBELOW", (0, 1), (-1, -1), 0.5, RULE), ("TOPPADDING", (0, 0), (-1, -1), 4),
-          ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("LEFTPADDING", (0, 0), (0, -1), 0)]
-    if total_row:
-        st += [("LINEABOVE", (0, -1), (-1, -1), 1, NAVY), ("LINEBELOW", (0, -1), (-1, -1), 1, NAVY)]
-    t.setStyle(TableStyle(st))
-    return t
-
-
-def package_rows(job: Job, scopes: list) -> list[tuple[str, str]]:
-    """(row label, option) for "What's in each package": the base scope's areas, then each option."""
-    groups = {s.get("option", ""): s.get("groups") for s in job.d.get("scopes", [])}
-    rows = []
-    base = groups.get("")
-    if base:
-        rows += [(g, "") for g in base]
-    else:
-        names = list(dict.fromkeys(s["name"] for s in job.sections if not s.get("option")))
-        rooms = [n for n in names if not any(w in n.lower() for w in ("general conditions", "labor minimum"))]
-        rows += [(n, "") for n in rooms] + ([("Project Costs", "")] if len(rooms) < len(names) else [])
-    for sc in scopes[1:]:
-        g = groups.get(sc["option"])
-        rows += [(x, sc["option"]) for x in g] if g else [(sc["areas"] or sc["option"], sc["option"])]
-    return rows
-
-
 def render_estimate(job: Job, company: dict, path: Path):
-    """The customer estimate, as on Palmer (December 2026): pick-your-package cards, what's in each package,
-    price by trade, items the owner can handle, what the owner supplies, timeline, then the work by trade."""
-    d, scopes = job.d, job.scopes()
-    if job.units or d.get("estimate_layout") == "classic":
-        return render_estimate_classic(job, company, path)
-    has_options = len(scopes) > 1
-    numbers = d.get("estimate_numbers") or ([d["estimate_number"]] if d.get("estimate_number") else [])
-    job_lines = (f"Estimate: {esc(', '.join(numbers))}<br/>" if numbers else "") + \
-        f"Estimator: {esc(d.get('estimator') or company.get('estimator', ''))}<br/>" \
-        f"Date: {job.date.month}/{job.date.day}/{job.date.year}"
-    story = info_block([("Property", address_html(d.get("address"))), ("Customer", esc(d.get("customer"))),
-                        ("Job", job_lines)], NAVY)
-    if d.get("intro"):
-        story += [callout(esc(d["intro"])), Spacer(1, 6)]
-    billing = company.get("billing", [])
-    pkgs = packages(scopes)
-    sub = S("sub", fontSize=8, leading=11, textColor=BODY, spaceAfter=6)
-    if has_options:
-        story += [Paragraph("Pick your package", H2),
-                  Paragraph("Every package includes the full base scope. Tell us which one you want and we will build "
-                            "the agreement from it.", sub)]
-    else:
-        story += [Paragraph("Your price", H2)]
-    story += package_cards(pkgs, billing)
-
-    if has_options:
-        rows = [[label] + ["Yes" if opt in p["has"] else "—" for p in pkgs] for label, opt in package_rows(job, scopes)]
-        w0 = WIDTH * 0.34
-        story += [Paragraph("What's in each package", H2),
-                  grid([""] + [p["short"] for p in pkgs], rows, [w0] + [(WIDTH - w0) / len(pkgs)] * len(pkgs))]
-
-    trades = sorted({t["name"] for sc in scopes for t in sc["trades"]}, key=trade_key)
-    by = {(sc["option"], t["name"]): t["total"] for sc in scopes for t in sc["trades"]}
-    rows = [[tr] + [money(by[(sc["option"], tr)]) if (sc["option"], tr) in by else "" for sc in scopes] for tr in trades]
-    rows.append(["Total"] + [money(sc["total"]) for sc in scopes])
-    head = ["Trade"] + (["Base"] + [sc["option"] for sc in scopes[1:]] if has_options else ["Price"])
-    w0 = WIDTH * 0.4
-    story += [Paragraph("Price by trade", H2),
-              grid(head, rows, [w0] + [(WIDTH - w0) / len(scopes)] * len(scopes), total_row=True)]
-
-    # Items the owner can take care of themselves (detach before, reset after): line items marked "diy".
-    diy = defaultdict(float)
-    for _, i in job.items():
-        if i.get("diy"):
-            diy[i["diy"]] += job.line_total(i)
-    if diy:
-        rows = [[k, money(r2(v * (1 + job.markup / 100)))] for k, v in diy.items()]
-        rows.append(["If you handle all of them", money(r2(sum(v for v in diy.values()) * (1 + job.markup / 100)))])
-        story += [KeepTogether([Paragraph("Items you can handle yourself", H2),
-                                Paragraph("These are in the prices above. Any you would rather do yourself, detach before "
-                                          "we start and reset when we finish, and we take them off the estimate.", sub),
-                                grid(["If you handle it yourself", "You save"], rows, [WIDTH * 0.75, WIDTH * 0.25],
-                                     total_row=True)])]
-
-    boxes = [(title, d.get(key)) for title, key in (("You supply", "owner_supplies"), ("Timeline", "timeline")) if d.get(key)]
-    if boxes:
-        gap = 10
-        w = (WIDTH - gap * (len(boxes) - 1)) / len(boxes)
-        cells, widths = [], []
-        for k, (title, items) in enumerate(boxes):
-            if k:
-                cells.append("")
-                widths.append(gap)
-            cells.append([Paragraph(esc(title).upper(), S("bxh", fontSize=6.5, leading=9, textColor=MUTED, spaceAfter=3))]
-                         + [Bullet(esc(x)) for x in items])
-            widths.append(w)
-        t = Table([cells], colWidths=widths)
-        st = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]
-        for k in range(len(boxes)):
-            st += [("BACKGROUND", (k * 2, 0), (k * 2, 0), PALE), ("LEFTPADDING", (k * 2, 0), (k * 2, 0), 9)]
-        t.setStyle(TableStyle(st))
-        story += [Spacer(1, 12), t]
-
-    th = S("th", fontSize=10, leading=13, textColor=NAVY, spaceBefore=8, spaceAfter=2)
-    for sc in scopes:
-        head = ("The work — Base scope" if has_options else "The work") if not sc["option"] else f"The work — Option: {sc['option']}"
-        story.append(Paragraph(esc(head), ParagraphStyle("h2w", parent=H2, spaceBefore=16)))
-        if sc["option"]:
-            desc = sc["description"] or (f"{sc['areas'].rstrip('.')}. " if sc["areas"] else "") + \
-                "Optional add-on, priced separately and only included if you choose it."
-            story.append(Paragraph(esc(desc), NOTE))
-        for t in sc["trades"]:
-            block = [Paragraph(f"<b>{esc(t['name'])}</b> <font color='#7b8794'>· {money(t['total'])}</font>", th)]
-            block += [Bullet(esc(b)) for b in t["bullets"]]
-            if t["note"]:
-                block.append(Paragraph(esc(t["note"]), ParagraphStyle("tn", parent=NOTE, spaceBefore=2)))
-            story.append(KeepTogether(block))
-
-    story += exclusions(company, "estimate", agreement=False)
-    pcts = ", ".join(f"{b['pct']:g}% {b['short'][0].lower()}{b['short'][1:]}" for b in billing)
-    first = scopes[0]["total"]
-    total_line = (f"Total Job Price (Base Scope): {money(first)}." if has_options else f"Total Job Price: {money(first)}.")
-    story += [Spacer(1, 4), Paragraph(esc(f"{total_line} Payments are {pcts}."), BODY_S),
-              Paragraph(esc(company.get("license_line", "")), BODY_S)]
-    make_doc(path, "Reconstruction Estimate", company).build(story)
-    return scopes
-
-
-def render_estimate_classic(job: Job, company: dict, path: Path):
-    """The earlier customer estimate (cost summary, trades, billing table). Used for multi-unit jobs, or with
-    "estimate_layout": "classic"."""
     d, scopes = job.d, job.scopes()
     has_options = len(scopes) > 1
     numbers = d.get("estimate_numbers") or ([d["estimate_number"]] if d.get("estimate_number") else [])
