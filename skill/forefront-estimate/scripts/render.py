@@ -496,7 +496,11 @@ def render_estimate(job: Job, company: dict, path: Path):
                 block += [Spacer(1, 2), Paragraph(esc(t["note"]), NOTE)]
             story.append(KeepTogether(block + [Spacer(1, 3)]))
     story += exclusions(company, "estimate", agreement=False)
-    story += [Spacer(1, 6), Paragraph("Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
+    # The total in words Keystone reads back from the sent PDF (Homebase's proposal amount).
+    total_line = (f"Total Job Price: {money(r2(sum(x['total'] for x in scopes)))}. " if units else
+                  f"Total Job Price (Base Scope): {money(base['total'])}. " if opts else
+                  f"Total Job Price: {money(base['total'])}. ")
+    story += [Spacer(1, 6), Paragraph(total_line + "Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
                                       + ".", SMALL),
               Paragraph(esc(company.get("license_line", "")), SMALL)]
     make_doc(path, "Reconstruction Estimate", company).build(story)
