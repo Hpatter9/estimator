@@ -76,8 +76,9 @@ Labor minimums: always check every Xactimate category and add one where the cate
 
 ## When the scope is unclear
 
-Scope the most likely option, keep going, and add a plain question to `questions` (e.g. "Is the carpet pad wet,
-or only the carpet?"). Don't invent damage the notes, photos and measurements don't show.
+Scope the most likely option, keep going, and put it on the open-questions list. Before asking, go back through
+the photos, transcript, texts and notes for the answer (SKILL.md step 2b); only what they don't settle goes in
+`questions` (e.g. "Is the carpet pad wet, or only the carpet?"). Don't invent damage the notes, photos and measurements don't show.
 
 ## Photos
 

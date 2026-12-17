@@ -30,7 +30,7 @@ repo only when Hunter asks to change the skill itself.
 
 ## Pick the path
 
-- **New job**: floor plans and/or notes and/or photos. Do steps 1–6.
+- **New job**: floor plans and/or notes and/or photos. Do steps 1–6 (with 2b).
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
   "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
@@ -141,7 +141,8 @@ covers follows the report, not the price list:
 
 Only scope the affected rooms; sketches often cover the whole house. Group items into sections by room, plus
 "General Conditions". When the notes call something optional or priced separately, give those sections an
-`option` name. When something important is unclear, scope the likely answer and add a question.
+`option` name. When something important is unclear, scope the likely answer and put it on the open-questions
+list for step 2b. Don't ask Hunter yet.
 
 Follow the General Conditions rules in the scoping guide: no supervision hours on residential jobs (any size), electrical as device
 line items in each room (never electrician hours), and masking in the room it protects, not General Conditions.
@@ -256,6 +257,34 @@ association's rules differ. Ask Hunter what the HOA covers on this job; don't as
 - Customer is the management company for HOA documents and the unit owner for theirs. Name multi-party files by
   property and unit ("<Property> - Unit <number> - ...") so the parties' copies can be told apart.
 - More rules get added here as jobs teach them.
+
+## 2b. Answer your own questions before asking (every new estimate and every revision)
+
+Hunter's experience: when a draft estimate comes back with questions and he says "look at the photos again", the
+answers are usually already in the job's files. Do that yourself before writing anything up. The estimate should
+come out right the first time, with only questions nobody but Hunter can answer.
+
+1. **Write the open-questions list.** Everything from step 2 you assumed, guessed or left unclear: materials,
+   which walls or rooms, how far damage goes, heights, counts, finishes, who pays for what, missing measurements.
+   For each, note what kind of evidence would settle it.
+2. **Review everything again, with the list in hand.** Not just the summaries: every photo (open the full-size
+   `photo_###.jpg`, not only the contact sheets; before-loss photos for original finishes; post-demo photos for
+   framing), the whole walk transcript (search it for the room, material and words like "wet", "replace",
+   "match", "keep"), scan room notes, DocuSketch plans, texts, emails, job notes, ITEL reports, the job card and any
+   earlier estimate. Look with each question in mind: a photo you skimmed for damage often shows the baseboard
+   profile, the tile height or the vanity size when you look for it.
+3. **Settle what the files answer.** Change the scope to match, and keep a note of each: question, answer, where
+   it was found ("Bath tile goes to 48 in.: photo_014 shows the tile line at the outlet height"). Only settle a
+   question with something you can point to. A likely guess stays a question or an assumption.
+4. **Go again.** Each answer can change other lines or raise new questions (a found leak path adds a room, a
+   material match changes a quantity). Run the full review again over the updated list. Keep looping until a
+   whole pass settles nothing new.
+5. **Only then go on to step 3.** What's still open is a real question: it isn't in any of the job's files. Ask
+   it in the report (step 5), and say what you checked so Hunter knows not to send you back to the photos
+   ("Not in the photos, transcript or texts: is the pad wet too?").
+
+Don't skip this to save time, and don't render first and review after. It applies to conversions and revisions
+too, for whatever the change touches.
 
 ## 3. Write the customer wording
 
@@ -393,8 +422,11 @@ Keep it short; the estimator reads this between jobs. Cover:
 2. The total, plus optional add-ons.
 3. Items priced without price-book history.
 4. Assumptions, especially 8' ceilings and rooms left out.
-5. Your questions: the few (about 3) whose answers would change the price most. Fold the minor ones into the
-   assumptions instead of asking.
+5. What you settled yourself in step 2b: one line each for the ones that moved the price (what, and where you
+   found it), so Hunter can check them at a glance.
+6. Your questions: only what step 2b couldn't settle from the files, the few (about 3) whose answers would change
+   the price most, each saying what you already checked. Fold the minor ones into the assumptions instead of
+   asking.
 
 Also keep `estimate.json` in the outputs, so changes later are quick.
 
