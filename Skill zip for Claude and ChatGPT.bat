@@ -4,7 +4,15 @@ rem ready to upload in Claude (Settings > Capabilities > Skills) and ChatGPT (Sk
 cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
 if not exist "%PY%" set "PY=py -3"
-%PY% -m estimator pack-skill
+rem The real Desktop (it can be inside OneDrive).
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"`) do set "DESK=%%D"
+if not defined DESK set "DESK=%USERPROFILE%\Desktop"
+%PY% -m estimator pack-skill --out "%DESK%\forefront-estimate.zip"
+if errorlevel 1 (
+  echo Something went wrong making the zip. The message above says what.
+) else (
+  explorer /select,"%DESK%\forefront-estimate.zip"
+)
 echo.
 echo Upload forefront-estimate.zip from your Desktop in Claude (Settings, Capabilities, Skills, Upload skill)
 echo and in ChatGPT (Skills, Create, Upload from your computer).
