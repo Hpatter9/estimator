@@ -9,7 +9,10 @@ Turn a job into Forefront's documents:
 
 - **Reconstruction Estimate**: the customer summary, with trades, O&P-inclusive totals, plain-English bullets, exclusions and a 50/40/10 billing table.
 - **Reconstruction Agreement**: the same scope, plus material selections, waivers, work-authorization terms and a signature block.
-- **Xactimate Estimate**: always laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below), for the estimator, adjusters and customers who want line items.
+- **Itemized Estimate**: Forefront's own room-by-room line items in our wording, with the floor plan and each
+  room shaded. This is the line-item document that goes to adjusters and to customers who want line items.
+- **Xactimate Estimate**: laid out like Forefront's real Xactimate exports (see "The Xactimate PDF" below). Still
+  made every time and kept on file, but no longer sent; only when someone asks for Xactimate's own format.
 - **Photo report**: key photos with a one-line caption each, on the Xactimate letterhead (step 6). Any email
   that includes photos carries them as a photo report, never as loose images.
 - **Xactimate entry sheet**: room, section, CAT / SEL / ACT / CALC per line, for when Hunter types the estimate into
@@ -54,7 +57,7 @@ tool to spread out usage. Where a tool differs:
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
   "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
-  rendering all three documents as usual (the Xactimate PDF is rebuilt in Forefront's layout from its items). Use the Xactimate's
+  rendering all four documents as usual (the Xactimate and Itemized PDFs are rebuilt from its items). Use the Xactimate's
   estimate name as `estimate_number`. While you have the line items in front of you, look for the slips an
   estimator would want caught before the customer sees a price: an install with no matching removal (new carpet
   but no carpet removal), a quantity far off the room size (1 SF of membrane on a 250 SF floor), a labor minimum
@@ -65,7 +68,7 @@ tool to spread out usage. Where a tool differs:
   party is paying for, lines mitigation has since made unnecessary). Don't re-scope the room from photos to
   smaller quantities: his numbers came from being on site. List what you changed in the report.
 - **Revise**: change the existing estimate.json and re-run step 4. Don't start over. If the user only needs one
-  document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render all three.
+  document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render them all.
 
 ## 1. Read the inputs
 
@@ -351,15 +354,16 @@ layout in Forefront's wording, with the floor plan always in it and each room sh
 `sketches` with every level's plan and each room's place on it (`sketches[].rooms`), check each shading with
 `scripts/highlight_room.py`, and add `our_description` to any line whose wording isn't in
 `references/our_wording.csv`: see "The Itemized Estimate" in `references/estimate_format.md`. Deliver it with the
-others. It is on trial as the replacement for the Xactimate Estimate; until Hunter says so, the Xactimate Estimate
-is still the line-item document that goes in emails.
+others. It replaced the Xactimate Estimate as the line-item document in emails (Hunter, December 2026): adjusters
+get the Itemized Estimate. The Xactimate Estimate is still rendered and kept, and goes out only when someone asks
+for Xactimate's format.
 
-Always produce all three documents - Reconstruction Estimate, Reconstruction Agreement and Xactimate Estimate - on
-every job and every revision, and deliver all three. Use `--only` only when the user explicitly asks for just one
-or two. Before reporting back, confirm the script printed three `->` lines. The script prints the totals by
+Always produce all the documents - Reconstruction Estimate, Reconstruction Agreement, Itemized Estimate and
+Xactimate Estimate - on every job and every revision, and deliver them all. Use `--only` only when the user explicitly asks for just one
+or two. Before reporting back, confirm the script printed four `->` lines. The script prints the totals by
 trade; check that they look sane (no trade at $0, no missing trades, warnings about items without a trade).
 
-**Selections sign-off**: when the owner needs to approve finishes before ordering (or asks for a selection sheet), fill `selections` in estimate.json as in step 3 and run `python scripts/render.py estimate.json --out <dir> --only selections`. It writes `<Last Name> - Material Selection Approval.pdf`: each selection with an owner-initials line, the selection acknowledgments from company.json, and the customer signature block only. It is separate from the three documents and isn't sent unless asked.
+**Selections sign-off**: when the owner needs to approve finishes before ordering (or asks for a selection sheet), fill `selections` in estimate.json as in step 3 and run `python scripts/render.py estimate.json --out <dir> --only selections`. It writes `<Last Name> - Material Selection Approval.pdf`: each selection with an owner-initials line, the selection acknowledgments from company.json, and the customer signature block only. It is separate from the four documents and isn't sent unless asked.
 
 Markup applies to the Estimate and Agreement only, using `markup_pct` from `assets/company.json` unless the
 user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15`). Say which markup you used.
@@ -485,14 +489,14 @@ end"). Standard homeowner body:
 **Variants** (recipient × insurance), each one or two sentences:
 - *Homeowner, insurance status unknown* (the default when nothing says): "Are you running this through
   insurance? If so, send me the claim number and your adjuster's info and I'll get my estimate and photos to them."
-- *Homeowner, insurance claim*: "I've sent the Xactimate version to your adjuster; once they approve it we can
+- *Homeowner, insurance claim*: "I've sent the itemized version to your adjuster; once they approve it we can
   get you scheduled. Your deductible is due at signing."
 - *Homeowner, out of pocket*: "If it looks good, signing the agreement gets you on the calendar." Add one line on
   selections only if the Agreement has allowances.
 - *Optional items*: one sentence naming them and their prices, "not in the total unless you want to add them".
 - *Adjuster*: brief and professional, about 60-90 words. Claim number and loss address in the subject; in the
   body one or two sentences on anything unusual in the scope (why the walls are included, texture to match) and
-  a request to review or call. No restating line items, never mention markup. Attach the Xactimate Estimate **and
+  a request to review or call. No restating line items, never mention markup. Attach the Itemized Estimate **and
   a photo report** (key photos with a one-line description each); the Reconstruction Estimate is not for
   adjusters. Homeowner cc only if Hunter says so.
 
@@ -537,7 +541,7 @@ in `attachments` and the hub attaches them directly and BCCs the Homebase log ad
 steps below and the Chrome upload; they are only for claude.ai.
 
 **Attachments**: homeowner gets the Reconstruction Estimate only (not the Agreement unless asked); adjuster gets
-the Xactimate Estimate + photo report. If the Gmail connector's `create_draft` describes file references,
+the Itemized Estimate + photo report (the Xactimate Estimate only if they ask for Xactimate's format). If the Gmail connector's `create_draft` describes file references,
 attach any file, whatever its size, by setting the attachment's `content` to
 `sha256:<sha256sum of the file>:<absolute path>` and skip the rest of this section. Otherwise the connector
 takes attachments as inline base64, which has to be typed into the tool call, so:
