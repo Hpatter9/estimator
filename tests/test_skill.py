@@ -64,6 +64,24 @@ def sample_job() -> dict:
             "selections": [{"title": "Vinyl Plank — Bath", "fields": [["Brand", "DuraLux"]]}]}
 
 
+def test_estimate_owner_items_supplies_timeline_and_classic(tmp_path):
+    job = sample_job()
+    job["sections"][0]["items"][1]["diy"] = "Mystery item"
+    job.update(owner_supplies=["Vanity and faucet"], timeline=["Start: About 2 weeks after approval"])
+    (tmp_path / "estimate.json").write_text(json.dumps(job))
+    run("render.py", tmp_path / "estimate.json", "--out", tmp_path / "out", "--only", "estimate")
+    import pdfplumber
+    read = lambda: "\n".join(p.extract_text() for p in pdfplumber.open(tmp_path / "out" / "Doe - Reconstruction Estimate.pdf").pages)
+    text = read()
+    # 50 + 20% O&P = 60, +5% markup = 63.00
+    for want in ("Items you can handle yourself", "Mystery item", "$63.00", "YOU SUPPLY", "Vanity and faucet", "TIMELINE"):
+        assert want in text, want
+    job["estimate_layout"] = "classic"
+    (tmp_path / "estimate.json").write_text(json.dumps(job))
+    run("render.py", tmp_path / "estimate.json", "--out", tmp_path / "out", "--only", "estimate")
+    assert "Cost Summary" in read()
+
+
 def test_render_all_documents(tmp_path):
     (tmp_path / "estimate.json").write_text(json.dumps(sample_job()))
     out = run("render.py", tmp_path / "estimate.json", "--out", tmp_path / "out")
@@ -75,7 +93,10 @@ def test_render_all_documents(tmp_path):
     import pdfplumber
     with pdfplumber.open(tmp_path / "out" / "Doe - Reconstruction Estimate.pdf") as pdf:
         text = "\n".join(p.extract_text() for p in pdf.pages)
-    assert "Cost Summary" in text and "Optional: Pantry Repairs" in text and "DOE_1_REC" in text
+    # The customer estimate as on Palmer: packages, what's in each, price by trade, the work by trade.
+    for want in ("Pick your package", "Base + Pantry Repairs", "What's in each package", "Price by trade",
+                 "The work — Option: Pantry Repairs", "Total Job Price (Base Scope): $405.72", "DOE_1_REC"):
+        assert want in text, want
     with pdfplumber.open(tmp_path / "out" / "Doe - Xactimate Estimate.pdf") as pdf:
         xtext = " ".join(" ".join(p.extract_text() or "" for p in pdf.pages).split())
     # Forefront's Xactimate layout: letterhead + cover wording, grouped line items, recaps; no dwelling summary
