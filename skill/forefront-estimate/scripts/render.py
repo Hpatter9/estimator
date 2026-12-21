@@ -194,7 +194,14 @@ class Job:
         return r2(float(i.get("quantity", 0)) * float(i.get("unit_price", 0)))
 
     def op(self, i) -> float:
-        return r2(self.ext(i) * self.op_pct / 100)
+        # A line read from an Xactimate PDF keeps the O&P printed on it for as long as nobody changes the line.
+        was = i.get("printed")
+        if was and i.get("price_source") == "xactimate" and was.get("op") is not None and was.get("op_pct") == self.op_pct and all(
+                float(i.get(k, 0) or 0) == float(was.get(k) or 0) for k in ("quantity", "unit_price", "tax")):
+            return float(was["op"])
+        # Overhead and profit are each rounded to the cent, as on Xactimate's own lines (187 SF x $2.72 -> 101.72).
+        oh = float(self.d.get("overhead_pct", self.c.get("overhead_pct", 10)))
+        return r2(r2(self.ext(i) * oh / 100) + r2(self.ext(i) * (self.op_pct - oh) / 100))
 
     def tax(self, i) -> float:
         """Sales tax on the line: its own "tax" when it has one, else the job's tax_pct. Every document uses this."""
@@ -797,6 +804,11 @@ def main(argv=None) -> int:
         print(f"{s['title']}: {money(s['total'])}  (Xactimate-style, no markup: {money(job.xact_total(s['option']))})")
         for t in s["trades"]:
             print(f"    {t['name']:<34} {money(t['total']):>12}")
+    printed = data.get("printed_total")     # set by read_xactimate.py: what the Xactimate PDF itself totals
+    now = r2(sum(job.xact_total(o) for o in ["", *job.options]))
+    if printed is not None and abs(now - float(printed)) >= 0.005:
+        print(f"! This comes to {money(now)} before markup, but the Xactimate it was read from printed {money(float(printed))}. "
+              "Expected if lines were changed on purpose; otherwise find the line that differs before sending.", file=sys.stderr)
     est = [i["description"] for _, i in job.items() if i.get("price_source") == "estimated"]
     if est:
         print(f"{len(est)} items priced without price-book history: " + "; ".join(est[:12]))

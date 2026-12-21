@@ -25,6 +25,7 @@ class Room:
     ceiling_sf: float | None = None
     wall_sf: float | None = None
     perimeter_lf: float | None = None
+    ceiling_perimeter_lf: float | None = None
 
 
 @dataclass
@@ -37,6 +38,7 @@ class LineItem:
     note: str = ""
     group: str = ""
     price_source: str = ""
+    printed_op: float | None = None
 
 
 @dataclass
@@ -72,6 +74,7 @@ DIM_PATTERNS = {
     "ceiling_sf": r"([\d,]+\.\d+)\s*SF Ceiling",
     "floor_sf": r"([\d,]+\.\d+)\s*SF Floor",
     "perimeter_lf": r"([\d,]+\.\d+)\s*LF Floor Perimeter",
+    "ceiling_perimeter_lf": r"([\d,]+\.\d+)\s*LF Ceil\. Perimeter",
 }
 TIGHT = 12.5  # max gap (pt) between an item line and its wrapped continuation
 NOTE_GAP = 22  # max gap between lines of the same note
@@ -237,12 +240,13 @@ def parse_xactimate(path: Path) -> ParseResult:
             elif (ln.regular or ln.bold) and (m := ITEM_RE.match(t)):  # bid items print in bold
                 nums = [money(x) for x in re.findall(MONEY, m["nums"])]
                 if has_op:
-                    *prices, tax, _op, total = nums
+                    *prices, tax, op, total = nums
                 else:
-                    *prices, tax, total = nums
+                    op, (*prices, tax, total) = None, nums
                 item = LineItem(description=m["desc"].strip(), quantity=money(m["qty"]) if m["qty"] else 0.0,
                                 unit=m["unit"],
-                                unit_price=round(sum(prices), 2), tax=tax, group=group, price_source="history")
+                                unit_price=round(sum(prices), 2), tax=tax, group=group, price_source="history",
+                                printed_op=op)
                 item_totals[id(item)] = total
                 pending.append(item)
                 last_kind = "item"
@@ -273,8 +277,11 @@ def _header(text: str, est: Estimate) -> None:
     prop = re.search(r"^Property:\s*(.+)\n(.+)$", text, re.M)
     if prop:
         est.address = f"{prop[1].strip()}, {prop[2].strip()}"
-    est.claim_number = grab("Claim Number")
-    est.loss_type = grab("Type of Loss")
+    # Xactimate prints the policy number and type of loss on the claim number's line.
+    est.claim_number = re.split(r"\s*(?:Policy Number|Type of (?:Loss|Estimate)):", grab("Claim Number"))[0]
+    # Older exports say "Type of Loss" (sometimes at the end of the claim number's line); Forefront's say "Type of Estimate".
+    kind = re.search(r"Type of (?:Loss|Estimate):[ \t]*(\S.*)$", text, re.M)
+    est.loss_type = kind[1].strip() if kind else ""
     name = grab("Estimate")
     if name:
         est.title = name
@@ -290,17 +297,32 @@ def is_xactimate(path: Path) -> bool:
     return bool(re.search(r"^DESCRIPTION\s+QTY\b", head, re.M)) or "Xactimate" in head
 
 
+def room_json(s: "Section") -> dict:
+    """A room under the names render.py reads (its perimeter is floor_perimeter_lf there)."""
+    r = {k: v for k, v in vars(s.room).items() if v is not None and k != "perimeter_lf"}
+    if s.room.perimeter_lf is not None:
+        r["floor_perimeter_lf"] = s.room.perimeter_lf
+    return r | {"name": s.name}
+
+
+def item_json(i: "LineItem", op_pct: float) -> dict:
+    out = {"description": i.description, "quantity": i.quantity, "unit": i.unit, "unit_price": i.unit_price,
+           "tax": i.tax, "note": i.note, "group": i.group, "trade": "", "price_source": "xactimate"}
+    if i.printed_op is not None:
+        # The O&P Xactimate printed. render.py uses it while the line is unchanged, and works it out again once it isn't.
+        out["printed"] = {"op": i.printed_op, "quantity": i.quantity, "unit_price": i.unit_price, "tax": i.tax, "op_pct": op_pct}
+    return out
+
+
 def to_json(result: "ParseResult") -> dict:
     est = result.estimate
+    op_pct = est.overhead_pct + est.profit_pct
     return {
         "estimate_number": est.title, "customer": est.customer, "address": est.address,
-        "claim_number": est.claim_number, "loss_type": est.loss_type, "price_list": est.price_list,
+        "claim_number": est.claim_number, "type_of_estimate": est.loss_type, "price_list": est.price_list,
         "overhead_pct": est.overhead_pct, "profit_pct": est.profit_pct,
-        "rooms": [vars(s.room) | {"name": s.name} for s in est.sections if s.room],
-        "sections": [{"name": s.name, "option": "", "items": [
-            {"description": i.description, "quantity": i.quantity, "unit": i.unit, "unit_price": i.unit_price,
-             "tax": i.tax, "note": i.note, "group": i.group, "trade": "", "price_source": "xactimate"}
-            for i in s.items]} for s in est.sections],
+        "rooms": [room_json(s) for s in est.sections if s.room],
+        "sections": [{"name": s.name, "option": "", "items": [item_json(i, op_pct) for i in s.items]} for s in est.sections],
         "check": result.report(), "printed_total": result.printed_total,
     }
 
@@ -320,6 +342,8 @@ if __name__ == "__main__":
     print(f"Printed total (incl. O&P): {data['printed_total']}")
     for s in data["sections"]:
         print(f"  {s['name']}: {len(s['items'])} items")
+    if not data["type_of_estimate"]:
+        print("! The PDF doesn't say the type of loss: set type_of_estimate (Water / Fire / Mold), or it prints as Water.")
     if a.json:
         a.json.write_text(json.dumps(data, indent=2), encoding="utf-8")
         print(f"Saved to {a.json}")

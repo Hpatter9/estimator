@@ -56,7 +56,8 @@ tool to spread out usage. Where a tool differs:
 - **New job**: floor plans and/or notes and/or photos. Do steps 1–6 (with 2b).
 - **Convert an Xactimate PDF**: someone uploads an Xactimate estimate and wants the customer documents. Run
   `python scripts/read_xactimate.py estimate.pdf --json est.json` and confirm the summary says
-  "all room totals match". Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
+  "all room totals match". Rendering then says so if the rebuilt total differs from the Xactimate's printed one: find the
+  line before sending. Keep its items and prices as they are (`price_source: "xactimate"`), then do steps 3–6,
   rendering all four documents as usual (the Xactimate and Itemized PDFs are rebuilt from its items). Use the Xactimate's
   estimate name as `estimate_number`. While you have the line items in front of you, look for the slips an
   estimator would want caught before the customer sees a price: an install with no matching removal (new carpet
@@ -81,7 +82,9 @@ tool to spread out usage. Where a tool differs:
   height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter LF (doorways out: the baseboard
   run) and ceiling perimeter LF, measured with the iPhone's LiDAR, plus the doors, windows and the fixtures it saw
   (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
-  gives a different height, pass `--height "Kitchen=9"`. Its "Room notes" lines are what Hunter typed on a room in the
+  gives a different height, pass `--height "Kitchen=9"`. Lines marked "!" under "CHECK THESE SIZES" are the scanner's own
+  warnings (rooms that overlap, a size it isn't sure of): settle each one from the plan or the photos, or ask, before
+  using that room's numbers. A room scanned in several pieces is listed with its total. Its "Room notes" lines are what Hunter typed on a room in the
   app (damage, materials, what's being replaced): use them with the walk transcript, and ask when they leave something
   open. Curved walls are measured along the curve, and a wall with a sloped or vaulted top counts its real area.
   Stairs, railings and anything else the scanner can't see are listed under the room as Hunter added them (steps,
@@ -143,7 +146,9 @@ exactly. It shows one price column per Xactimate price list loaded (CODE8X = Den
 Price from the list for the job's market whenever the item is on it (`price_source: "price_list"`), and set
 `price_list` in estimate.json to that list; use `now` from Forefront's history (`price_source: "price_book"`)
 only when the item isn't on the list (`now` is the last 12 months' price, or an older one raised by Forefront's own
-yearly increase; never the all-time `median`, which lags behind rising prices). If the lookup says the price list is
+yearly increase; never the all-time `median`, which lags behind rising prices). A `now` marked * means this copy of the
+price book has no current price and only the median is known: still use it when the item isn't on the list, and name those
+lines in the report so Hunter can check them. If the lookup says the price list is
 out of date, say so in your summary to Hunter. When two wordings exist for
 the same work, pick the one on the list. Items with neither get a realistic price and
 `price_source: "estimated"`. The user needs to check those: render.py lists them, so name them in the summary
@@ -193,8 +198,10 @@ category that reaches its minimum on its own gets none.
    labor. Round to the cent and keep the numbers for the note.
 3. Find the minimum on the job's price list: `python scripts/price_lookup.py labor minimum --list <market>` gives
    "<Category> - Labor Minimum" (Drywall, Electrical, Plumbing, Cabinetry, Finish Carpentry, Framing, Carpet,
-   Vinyl, Tile, Wood, HVAC, Finish Hardware...). Categories with no minimum on the list (painting, cleaning,
-   contents, demolition, doors) get none.
+   Vinyl, Tile, Wood, HVAC, Finish Hardware...), listed first. Use the list's column, never an old minimum from
+   history for a category the list has. Categories with no minimum on the list (painting, cleaning,
+   contents, demolition, doors) get none; insulation is the exception (see "Insulation always gets its labor minimum"
+   below): its minimum isn't on the list, so it comes from history.
 4. Where the category's labor is under the minimum, add the list item in the room with that work, at
    **minimum less the labor already in the category**, the way Xactimate applies it, quantity 1 EA,
    `price_source: "price_list"`, and set `category` (e.g. "ELECTRICAL") and `group` so it prints with that trade.
@@ -378,10 +385,7 @@ user gives one or estimate.json sets it ("bump it up by 15%" = `"markup_pct": 15
 ### Customer-document layout rules
 
 - **Never print the "All amounts include overhead and profit" note** (company.json `amounts_note`) on the
-  Estimate or Agreement. If render.py still prints it, drop that line from the script before rendering.
-- **A short estimate goes on one page.** The Job Total & Billing block may sit at the very bottom of page 1:
-  use a 0.3" bottom margin with the footer at 0.12", H2 spaceBefore 6 on that heading, 3pt table padding and
-  1pt spacers in the exclusions list. Rasterize (`pdftoppm -r 60 -png`) and confirm the page count.
+  Estimate or Agreement.
 - The logo in `assets/logo.png` is 800px wide and makes up most of the PDF's bytes; a 300–400px copy renders
   identically on screen and keeps the estimate PDF under ~15 KB, which matters for emailing (step 6).
 

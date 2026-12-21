@@ -176,7 +176,8 @@ def _shaded(sketch, room):
     try:
         from highlight_room import highlight
         b = io.BytesIO()
-        highlight(sketch["image"], spec, scale=3).save(b, "PNG")
+        others = [(v or {}).get("at") for v in sketch["rooms"].values() if v is not spec]
+        highlight(sketch["image"], spec, scale=3, others=others, name=room).save(b, "PNG")
         b.seek(0)
         return b
     except Exception:
@@ -191,7 +192,7 @@ def _measures(r):
             ("Ceiling perimeter", f"{float(r.get('ceiling_perimeter_lf') or fp):,.1f} LF")]
     if r.get("height_ft"):
         rows.append(("Ceiling height", f"{float(r['height_ft']):g} ft"))
-    return [x for x in rows if not x[1].startswith("0 ")]
+    return [x for x in rows if not x[1].startswith(("0 ", "0.0 "))]
 
 
 def render_itemized(job, company, path):

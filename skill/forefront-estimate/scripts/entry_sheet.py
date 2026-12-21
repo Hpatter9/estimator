@@ -68,7 +68,7 @@ def calc_for(item: dict, room: dict | None) -> str:
     q = float(item.get("quantity", 0))
     if room:
         floor, walls = room.get("floor_sf"), room.get("wall_sf")
-        ceil = room.get("ceiling_sf", floor)
+        ceil = room.get("ceiling_sf") or floor   # read_scan.py writes null when it's the same as the floor
         pf, pc = room.get("floor_perimeter_lf"), room.get("ceiling_perimeter_lf")
         unit = item.get("unit")
         cands = [("F", floor), ("W", walls), ("WC", (walls or 0) + (ceil or 0) if walls else None)] if unit == "SF" \

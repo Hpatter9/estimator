@@ -1,6 +1,6 @@
 # Most-used line items
 
-From 498 past Xactimate estimates. The full list is price_book.csv; search it with `python scripts/price_lookup.py <words>`. Prices are per unit, before O&P.
+From 498 past Xactimate estimates. The full list is price_book.csv; search it with `python scripts/price_lookup.py <words>`. Prices are per unit, before O&P. "Typical price" here is the all-time median, for a sense of size only: take the price for an estimate from the lookup.
 
 Typical markup of customer documents over the Xactimate: **0.0%**.
 

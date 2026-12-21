@@ -11,7 +11,8 @@
 One price column per Xactimate price list in references/xactimate_prices.csv (CODE8X_OCT26 = Denver,
 COBO8X_OCT26 = Boulder, ...); `now` / `median` / `last used` / `used` come from Forefront's past estimates
 (references/price_book.csv): `now` is what to charge today (the last 12 months' prices, or an older price raised by
-Forefront's own yearly increase). `labor hr` / `material` (when the trade summary is loaded) split Xactimate's price
+Forefront's own yearly increase). A `now` marked * is only the all-time median, because this copy of the price book has no
+current prices; the note under the table says so. With --list, items on that list come first. `labor hr` / `material` (when the trade summary is loaded) split Xactimate's price
 per unit into labor hours and material cost. Prices are per unit, before O&P. Copy the description and unit exactly into
 estimate.json and price it from the job's market list when the item is on it (price_source "price_list");
 otherwise use `now` (price_source "price_book").
@@ -46,6 +47,13 @@ def _read(path: Path) -> list[dict]:
 
 def _match(text: str, words: list[str]) -> int:
     return sum(1 for w in words if w in text)
+
+
+def _same_minimum(text: str) -> str:
+    """"Electrical - Labor Minimum" (the price list) and "Electrical labor minimum" (past estimates) as one key; "" for
+    anything that isn't a labor minimum."""
+    t = " ".join(re.sub(r"[^a-z&]+", " ", text.lower().replace("cond.", "conditioning")).split())
+    return t if t.endswith("labor minimum") else ""
 
 
 def components(words: list[str], unit: str | None, limit: int, plist: str | None) -> int:
@@ -83,6 +91,12 @@ def main(argv=None) -> int:
             lists.setdefault(r["price_list"], {})[(r["description"].lower(), r["unit"].upper())] = r
     names = sorted(lists)
     plist = {k: v for name in names for k, v in lists[name].items()}
+    # A labor minimum is worded differently on the list: show its history on the list's line, not as a second, older price.
+    current = {(_same_minimum(d), u): (d, u) for d, u in plist if _same_minimum(d)}
+    for key in list(book):
+        on_list = current.get((_same_minimum(key[0]), key[1]))
+        if on_list and on_list != key:
+            book.setdefault(on_list, book.pop(key))
     hits = []
     for key in set(book) | set(plist):
         desc, unit = key
@@ -92,7 +106,7 @@ def main(argv=None) -> int:
         if not score or (score < len(words) and len(words) == 1):
             continue
         used = int(book[key]["times_used"]) if key in book else 0
-        rank = (0 if score == len(words) else 1, -score, -used, 0 if key in plist else 1, len(desc))
+        rank = (0 if score == len(words) else 1, -score, 0 if a.plist and key in plist else 1, -used, 0 if key in plist else 1, len(desc))
         hits.append((rank, key))
     hits.sort()
     if not hits:
@@ -105,19 +119,27 @@ def main(argv=None) -> int:
             trade.setdefault((r["description"].lower(), r["unit"].upper()), r)
     head = "".join(f" {n[:12]:>12}" for n in names)
     extra = f" {'labor hr':>8} {'material':>9}" if trade else ""
-    print(f"{'description':<62} {'unit':<4}{head} {'now':>9} {'median':>9} {'last used':>10} {'used':>5}{extra}")
+    # An item from history with no current price (a price book that was never refreshed): mark it, don't pass it off as today's.
+    undated = any(key in book and not book[key].get("now_price") for _, key in hits[:a.limit])
+    late = f" {'latest':>9}" if undated else ""
+    print(f"{'description':<62} {'unit':<4}{head} {'now':>9} {'median':>9}{late} {'last used':>10} {'used':>5}{extra}")
     for _, key in hits[:a.limit]:
         b = book.get(key)
-        name = (b or plist[key])["description"]
+        name = (plist.get(key) or b)["description"]
         fmt = lambda r, k, w=9: f"{float(r[k]):>{w},.2f}" if r and r.get(k) not in (None, "") else f"{'-':>{w}}"
         cols = "".join(" " + fmt(lists[n].get(key), "price", 12) for n in names)
-        now = fmt(b, "now_price") if b and b.get("now_price") else fmt(b, "median_price")
+        now = fmt(b, "now_price") if not b or b.get("now_price") else fmt(b, "median_price", 8) + "*"
+        latest = " " + fmt(b, "latest_price") if undated else ""
         t = trade.get(key)
         tr = (f" {float(t['hours_per_unit']):>8.3f} {float(t['material_per_unit']):>9,.2f}" if t else f" {'-':>8} {'-':>9}") if trade else ""
-        print(f"{name[:62]:<62} {key[1]:<4}{cols} {now} {fmt(b, 'median_price')} {(b.get('last_used') or '-') if b else '-':>10} "
+        print(f"{name[:62]:<62} {key[1]:<4}{cols} {now} {fmt(b, 'median_price')}{latest} {(b.get('last_used') or '-') if b else '-':>10} "
               f"{(b['times_used'] if b else '0'):>5}{tr}")
     if len(hits) > a.limit:
         print(f"... {len(hits) - a.limit} more; add words or --limit")
+    if undated:
+        print("\nNOTE: * is not today's price. This copy of Forefront's price book has no current prices or dates, so the figure is "
+              "the median of every price ever charged, of unknown age, and may be low. Use the price list's column when the "
+              "item is on it. Where only a * price exists, use it and tell Hunter which lines were priced that way.")
     stale = stale_lists(names)
     if stale:
         print(f"\nNOTE: the Xactimate price list loaded is from {stale}. Prices have probably gone up since: tell Hunter "

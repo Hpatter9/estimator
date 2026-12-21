@@ -58,7 +58,8 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   an optional add-on priced separately. Every item needs `description`, `quantity`, `unit`, `unit_price` (per
   unit, before O&P) and `trade` (see house_style.md). Optional: `tax`, `note`, `price_source`
   ("price_list" from the current Xactimate list, "price_book" from history, "estimated", or "xactimate" when it
-  came from an existing Xactimate PDF).
+  came from an existing Xactimate PDF). `printed` comes from `read_xactimate.py` (the O&P on the source PDF's line):
+  leave it as it is. It's ignored as soon as the line's quantity, price or tax changes.
 - **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
   each gets its own section and subtotal, and all of them add into the Total Job Price instead of being optional
   add-ons. An empty base scope is left out.
@@ -86,13 +87,15 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 - **markup_pct**: null uses the company default from assets/company.json. Applies to the customer documents
   only; the Xactimate-style PDF is at price-book prices.
 - **selections**: optional; only the Agreement prints them. Leave out when there are none.
-- **rooms**: optional; adds dimensions to the Xactimate-style PDF. Paste from `read_esx.py --json`.
+- **rooms**: optional; adds dimensions to the Xactimate-style PDFs. Use the rooms from
+  `read_scan.py --json`, or work them out from DocuSketch's floor plans.
 - **estimate_number**: printed under JOB on the Estimate. Use the Xactimate estimate name when there is one
   (e.g. SMITH_123_REC), otherwise LASTNAME_STREETNUMBER_REC.
 
 ## Totals (render.py does all the math)
 
-- O&P per line = extended × (overhead + profit), rounded per line like Xactimate.
+- O&P per line = extended × overhead plus extended × profit, each rounded to the cent like Xactimate. A line read from
+  an Xactimate PDF keeps the O&P printed on it.
 - Trade total on the customer documents = sum of line totals with O&P × (1 + markup).
 - Scope total = sum of its trade totals. Billing = 50% / 40% / 10% (company.json), rounded half-up, the final
   payment takes the remainder.
@@ -102,7 +105,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 The Xactimate PDF always uses Forefront's Xactimate export layout: letterhead (logo, "Forefront Building &
 Restoration", Corporate Office, address, phone, IICRC) on every page; cover with Client / Property / Operator /
 Estimator / Type of Estimate / Price List / Estimate, Total Estimate, the 50% deposit line and the policy wording;
-line items by room; Grand Total Areas; Summary for Dwelling; Recap of Taxes, Overhead and Profit; Recap by Room;
+line items by room; Grand Total Areas; Recap by Room;
 Recap by Category; then one landscape sketch page per floor plan. The wording and header live in
 `assets/company.json` -> `"xactimate"`; don't rewrite them per job.
 
@@ -168,5 +171,6 @@ plan image to choose them:
 - `area`: the room's corners instead, when filling can't work (stairs, a kitchen crossed by cabinet lines).
 
 Check each one before rendering: `python scripts/highlight_room.py <image> '{"at": [0.8, 0.24]}' /tmp/check.png`
-and look at the result. If a fill leaks, the script marks a dot at the point instead; add a cut or use `area`.
+and look at the result. If a fill leaks, the script marks a dot at the point instead; add a cut or use `area`. When it says the shading covers most of the plan, that's
+only right for a plan of a single room.
 A room with no entry simply prints without the shaded plan.

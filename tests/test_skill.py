@@ -357,3 +357,195 @@ def test_no_customer_names_in_the_price_files():
     assert skill_build.FOOTER.sub("", 'Cove base, 4" high') == 'Cove base, 4" high'
     for f in (skill_build.SKILL / "references").glob("*.csv"):
         assert not [ln for ln in f.read_text(encoding="utf-8").splitlines() if "Page:" in ln], f.name
+
+
+def lookup(tmp_path, monkeypatch, capsys, args, book, prices):
+    """price_lookup.py on a made-up price book and price list."""
+    import csv
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pl", SCRIPTS / "price_lookup.py")
+    pl = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pl)
+    for name, rows, attr in (("book.csv", book, "BOOK"), ("list.csv", prices, "LIST")):
+        with open(tmp_path / name, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        monkeypatch.setattr(pl, attr, tmp_path / name)
+    monkeypatch.setattr(pl, "TRADE", tmp_path / "none.csv")
+    pl.main(args)
+    return capsys.readouterr().out
+
+
+def book_row(description, median, latest, used, **more):
+    return {"description": description, "unit": "EA", "median_price": median, "latest_price": latest, "times_used": used, **more}
+
+
+def list_row(description, price):
+    return {"description": description, "unit": "EA", "price": price, "price_list": "CODE8X_OCT26"}
+
+
+def test_price_lookup_says_when_there_is_no_current_price(tmp_path, monkeypatch, capsys):
+    prices = [list_row("Sample lamp", 9)]
+    out = lookup(tmp_path, monkeypatch, capsys, ["batt"], [book_row("Sample batt", 1.61, 1.70, 9)], prices)
+    assert "1.61*" in out and "1.70" in out and "* is not today's price" in out
+    fresh = [book_row("Sample batt", 1.61, 1.70, 9, now_price=1.75, last_used="2026-10-01")]
+    out = lookup(tmp_path, monkeypatch, capsys, ["batt"], fresh, prices)
+    assert "1.75" in out and "*" not in out and "2026-10-01" in out
+
+
+def test_price_lookup_shows_the_lists_labor_minimums_first(tmp_path, monkeypatch, capsys):
+    book = [book_row(f"Sample{n} labor minimum", 50, 50, 100 + n) for n in range(30)]
+    book += [book_row("Electrical labor minimum", 163.13, 159.73, 63), book_row("Heat, vent, & air cond. labor minimum", 280, 280, 50)]
+    prices = [list_row("Electrical - Labor Minimum", 322.48), list_row("Heat, Vent, & Air Conditioning - Labor Minimum", 389.66)]
+    out = lookup(tmp_path, monkeypatch, capsys, ["labor", "minimum", "--list", "CODE8X_OCT26"], book, prices)
+    first, second = out.splitlines()[1:3]
+    assert first.startswith("Electrical - Labor Minimum") and "322.48" in first and "163.13" in first  # its history on the same line
+    assert "389.66" in second and "Electrical labor minimum" not in out
+
+
+def test_converted_xactimate_keeps_perimeters_loss_type_and_printed_op(tmp_path):
+    job = sample_job()
+    job.update(type_of_estimate="Fire", markup_pct=0,
+               rooms=[{"name": "Kitchen", "height_ft": 8, "floor_sf": 150, "wall_sf": 360, "floor_perimeter_lf": 46.29,
+                       "ceiling_perimeter_lf": 49.29}])
+    job["sections"] = [{"name": "Kitchen", "items": [{"description": "Sample board", "quantity": 187, "unit": "SF",
+                                                      "unit_price": 2.72, "trade": "Drywall"}]}]
+    (tmp_path / "a.json").write_text(json.dumps(job))
+    run("render.py", tmp_path / "a.json", "--out", tmp_path / "a", "--only", "xactimate")
+    (pdf,) = (tmp_path / "a").glob("*.pdf")
+    run("read_xactimate.py", pdf, "--json", tmp_path / "b.json")
+    data = json.loads((tmp_path / "b.json").read_text())
+    (room,), (item,) = data["rooms"], data["sections"][0]["items"]
+    assert data["type_of_estimate"] == "Fire"
+    assert (room["floor_perimeter_lf"], room["ceiling_perimeter_lf"]) == (46.29, 49.29)
+    # Overhead and profit rounded separately, as Xactimate prints this line: 101.72, not 101.73.
+    assert item["printed"]["op"] == 101.72 and data["printed_total"] == 610.36
+
+    # Read back and rendered again, the adjuster's copy shows the same numbers.
+    item["trade"] = "Drywall"
+    (tmp_path / "b.json").write_text(json.dumps(data))
+    run("render.py", tmp_path / "b.json", "--out", tmp_path / "b", "--only", "itemized")
+    import pdfplumber
+    (pdf,) = (tmp_path / "b").glob("*.pdf")
+    with pdfplumber.open(pdf) as doc:
+        text = " ".join(" ".join(p.extract_text() or "" for p in doc.pages).split())
+    assert "46.3 LF" in text and "49.3 LF" in text and "Fire" in text and "$610.36" in text
+    # A room without a perimeter leaves it out instead of printing 0.0 LF.
+    for k in ("floor_perimeter_lf", "ceiling_perimeter_lf"):
+        room.pop(k)
+    (tmp_path / "b.json").write_text(json.dumps(data))
+    run("render.py", tmp_path / "b.json", "--out", tmp_path / "b", "--only", "itemized")
+    with pdfplumber.open(pdf) as doc:
+        assert "0.0 LF" not in " ".join(p.extract_text() or "" for p in doc.pages)
+
+
+def test_render_warns_when_a_converted_total_moved(tmp_path):
+    def stderr(data):
+        (tmp_path / "e.json").write_text(json.dumps(data))
+        return subprocess.run([sys.executable, str(SCRIPTS / "render.py"), str(tmp_path / "e.json"), "--out", str(tmp_path),
+                               "--only", "estimate"], capture_output=True, text=True, check=True).stderr
+    item = {"description": "Sample cabinet", "quantity": 1, "unit": "EA", "unit_price": 500, "tax": 20, "trade": "Cabinetry",
+            "price_source": "xactimate", "printed": {"op": 104, "quantity": 1, "unit_price": 500, "tax": 20, "op_pct": 20}}
+    data = {"customer": "Jane Doe", "sections": [{"name": "Kitchen", "items": [item]}], "printed_total": 624}
+    assert "printed" not in stderr(data)          # 500 + 20 tax + the 104 Xactimate printed
+    item["quantity"] = 2                          # changed: the printed O&P no longer applies
+    err = stderr(data)
+    assert "$1,220.00" in err and "printed $624.00" in err
+
+
+def test_shading_a_big_plan_is_quick_and_a_one_room_plan_works():
+    import time
+    from PIL import ImageDraw
+    sys.path.insert(0, str(SCRIPTS))
+    from highlight_room import TINT, highlight, room_mask
+    # A 3000 px plan with 1-pixel walls: shrinking it must not open them up.
+    big = Image.new("RGB", (3000, 2250), "white")
+    d = ImageDraw.Draw(big)
+    d.rectangle([300, 300, 2701, 1951], outline=(150, 150, 150))
+    d.line([1501, 300, 1501, 1951], fill=(150, 150, 150))
+    start = time.process_time()
+    out = highlight(big, {"at": [0.3, 0.5]}, scale=3)
+    assert time.process_time() - start < 10       # was minutes
+    assert max(out.size) == 1000
+    red = lambda x, y: out.getpixel((int(x * out.width), int(y * out.height)))[0]
+    assert red(0.2, 0.3) < 200 and red(0.7, 0.5) > 240 and red(0.05, 0.5) > 240   # the left room only
+
+    one = Image.new("RGB", (1000, 750), "white")
+    ImageDraw.Draw(one).rectangle([30, 30, 970, 720], outline="black", width=5)
+    mask = room_mask(one, {"at": [0.5, 0.5]})
+    assert mask is not None and mask.getpixel((100, 100)) == 255
+    # The same fill on a plan that has another room inside it is a leak.
+    assert room_mask(one, {"at": [0.5, 0.5]}, others=[[0.2, 0.2]]) is None
+
+
+def test_shading_most_of_the_plan_says_to_look(tmp_path, capsys):
+    from PIL import ImageDraw
+    sys.path.insert(0, str(SCRIPTS))
+    from highlight_room import room_mask
+    from itemized_pdf import _shaded
+    # A house whose left room is open to the one below right: with no other room listed, only the message can tell.
+    plan = Image.new("RGB", (900, 700), "white")
+    d = ImageDraw.Draw(plan)
+    d.rectangle([27, 21, 873, 679], outline="black", width=4)
+    d.line([450, 21, 450, 490], fill="black", width=4)
+    d.line([450, 350, 873, 350], fill="black", width=4)
+    plan.save(tmp_path / "plan.png")
+    left = {"at": [0.25, 0.5]}
+    # An entry left empty for another room doesn't lose this one's shading.
+    assert _shaded({"image": str(tmp_path / "plan.png"), "rooms": {"Living Room": left, "Den": None}}, "Living Room")
+    assert "! Living Room: the shading covers 65% of the plan" in capsys.readouterr().err
+    left["cuts"] = [[0.5, 0.7, 0.5, 0.97]]
+    assert _shaded({"image": str(tmp_path / "plan.png"), "rooms": {"Living Room": left}}, "Living Room")
+    assert capsys.readouterr().err == ""
+    # Two sections that share one room (the same point) aren't a leak into each other.
+    one = Image.new("RGB", (1000, 750), "white")
+    ImageDraw.Draw(one).rectangle([30, 30, 970, 720], outline="black", width=5)
+    assert room_mask(one, {"at": [0.5, 0.5]}, others=[[0.5, 0.5]]) is not None
+
+
+def test_entry_sheet_takes_a_scans_rooms(tmp_path):
+    sys.path.insert(0, str(SCRIPTS))
+    from entry_sheet import calc_for
+    f = Path(__file__).parent / "fixtures" / "room-scan-9001-20261125-1410.json"
+    run("read_scan.py", f, "--json", tmp_path / "rooms.json")
+    room = json.loads((tmp_path / "rooms.json").read_text())[0]
+    assert room["ceiling_sf"] is None                     # the same as the floor
+    assert calc_for({"unit": "SF", "quantity": room["wall_sf"] + room["floor_sf"]}, room) == "WC"
+
+
+def test_claim_number_leaves_out_the_rest_of_its_line():
+    from estimator.ingest.xactimate_pdf import _header
+    from estimator.models import Estimate
+    for text, claim, loss in (("Claim Number: AB-123 Policy Number: P9 Type of Loss: Water Damage", "AB-123", "Water Damage"),
+                              ("Claim Number: Policy Number: Type of Loss: Fire", "", "Fire"),
+                              ("Claim Number: AB-123\nType of Estimate: Mold", "AB-123", "Mold"),
+                              ("Claim Number:\nType of Estimate:\nPrice List: X", "", "")):
+        est = Estimate(title="Sample")
+        _header(text, est)
+        assert (est.claim_number, est.loss_type) == (claim, loss), text
+
+
+def test_read_scan_shows_warnings_and_rooms_in_pieces(tmp_path):
+    wall = [{"lengthFt": 10, "heightFt": 8}]
+    room = lambda name, **k: {"name": name, "ceilingHeightFt": 8, "floorAreaSF": 100, "perimeterLF": 10, "walls": wall, **k}
+    f = tmp_path / "room-scan-9001.json"
+    f.write_text(json.dumps({"app": "Keystone Scan", "jobNumber": 9001, "jobName": "Sample", "rooms": [
+        room("Hall", check=["It overlaps Den by about 20 SF, counted in both."], space="s1"),
+        room("Hall", space="s1"), room("Den", check={"overlap": "Overlaps Hall by 20 SF"}),
+        room("Loft", check=None, ceilingAreaSF=130, ceilingTyped=True)]}))
+    out = run("read_scan.py", f, "--json", tmp_path / "rooms.json")
+    rooms = json.loads((tmp_path / "rooms.json").read_text())
+    assert "CHECK THESE SIZES" in out and "! Hall (1): It overlaps Den" in out and "! Den: Overlaps Hall by 20 SF" in out
+    assert "One room scanned in 2 pieces: Hall (1), Hall (2). Together: floor 200.00 SF, walls 160.00 SF" in out
+    assert [r["check"] for r in rooms][1:] == [[], ["Overlaps Hall by 20 SF"], []]
+    assert rooms[3]["ceiling_sf"] == 130 and rooms[0]["ceiling_sf"] is None
+
+
+def test_instructions_dont_contradict_each_other():
+    refs = skill_build.SKILL / "references"
+    text = {f.name: f.read_text(encoding="utf-8") for f in [skill_build.SKILL / "SKILL.md", refs / "scoping_guide.md", refs / "estimate_format.md"]}
+    for name, t in text.items():
+        for gone in ("read_esx", "otherwise at `median`", "Job Total & Billing block", "drop that line from the script"):
+            assert gone not in t, (name, gone)
+    assert "Summary for Dwelling" not in text["estimate_format.md"]
