@@ -114,8 +114,22 @@ def apply_choice(data: dict) -> dict:
                              f"The options are: {', '.join(options.values()) or 'none'}.")
         kept = lambda x: not x.get("option") or _key(x["option"]) in take
         d["sections"] = [{**s, "option": ""} for s in data.get("sections", []) if kept(s)]
+        # a room that is only in an option they turned down isn't part of the job's measurements any more
+        names = lambda secs: {_key(s["name"]) for s in secs}
+        gone = names(data.get("sections", [])) - names(d["sections"])
+        d["rooms"] = [r for r in data.get("rooms") or [] if _key(r.get("name")) not in gone]
+        # work with no bullets of its own keeps its item wording, so joining a trade that has some can't hide it
+        wrote = {(_key(t.get("option")), t["trade"]) for t in data.get("trades", []) if t.get("bullets")}
+        plain = {}
+        for s in filter(kept, data.get("sections", [])):
+            for i in s.get("items", []):
+                k = (_key(s.get("option")), i.get("trade") or "Demolition & General Conditions")
+                if k not in wrote:
+                    plain.setdefault(k, {"trade": k[1], "option": s.get("option"), "bullets": []})
+                    if i["description"] not in plain[k]["bullets"]:
+                        plain[k]["bullets"].append(i["description"])
         trades = {}
-        for t in filter(kept, data.get("trades", [])):
+        for t in [*filter(kept, data.get("trades", [])), *plain.values()]:
             was = trades.get(t["trade"])
             if was:
                 was["bullets"] = list(dict.fromkeys([*(was.get("bullets") or []), *(t.get("bullets") or [])]))
@@ -786,6 +800,11 @@ def main(argv=None) -> int:
     est = [i["description"] for _, i in job.items() if i.get("price_source") == "estimated"]
     if est:
         print(f"{len(est)} items priced without price-book history: " + "; ".join(est[:12]))
+    if data.get("accepted_options") is not None:
+        took = {_key(o) for o in data["accepted_options"]}
+        left = [o for o in dict.fromkeys(s.get("option") for s in data.get("sections", [])) if o and _key(o) not in took]
+        if left and (data.get("selections") or data.get("owner_supplied")):
+            print(f"Not taken: {', '.join(left)}. Check that selections and owner_supplied don't still list anything for it.")
     for name in job.d.get("owner_doing") or []:
         print(f"Owner is doing: {name}. Check that no trade's bullets still promise it.")
     if job.options and not job.units and "agreement" in wanted:

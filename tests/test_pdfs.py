@@ -144,7 +144,7 @@ def test_dropped_customer_wording_is_reported(tmp_path):
 
 
 @pytest.mark.parametrize("customer, stem", [
-    ("Jane Doe", "Doe"), ("Doe, Jane", "Doe"), ("John Smith Jr.", "Smith"), ("John Smith, Jr.", "Smith"), ("Ann Cole-Warner III", "Cole-Warner"),
+    ("Jane Doe", "Doe"), ("Doe, Jane", "Doe"), ("Doe,", "Doe"), ("John Smith Jr.", "Smith"), ("John Smith, Jr.", "Smith"), ("Ann Cole-Warner III", "Cole-Warner"),
     ("Unit Owners Association LLC", "Unit Owners Association LLC"), ("ABC Properties, LLC", "ABC Properties, LLC"),
     ("A/B Properties/West", "A_B Properties_West"), ("", "DOE_1_REC")])
 def test_file_names(customer, stem):
@@ -214,3 +214,30 @@ def test_items_land_in_their_own_category(monkeypatch):
     monkeypatch.setattr(x, "_listed", {"odd thing": "Plumbing", "snaplock laminate - simulated wood flooring": "Wood"})
     assert x.category_of({"description": "R&R Odd thing"}) == "PLUMBING"
     assert x.category_of({"description": "Remove Snaplock Laminate - simulated wood flooring"}) == "FLOOR COVERING - LAMINATE - SIMULATED WOOD"
+
+
+def test_a_turned_down_option_leaves_nothing_behind(tmp_path):
+    data = job(accepted_options=["Pantry Repairs"], owner_doing=["Dishwasher"], owner_supplied=["Den flooring"], rooms=[
+        {"name": "Kitchen", "floor_sf": 100, "wall_sf": 300}, {"name": "Pantry", "floor_sf": 20, "wall_sf": 80},
+        {"name": "Den", "floor_sf": 211, "wall_sf": 400}])
+    pages, p = render(tmp_path, data)
+    x = " ".join(" ".join(pages["Xactimate Estimate"]).split())
+    assert "120.00 SF Floor" in x and "380.00 SF Walls" in x        # not the den's
+    assert "Not taken: New Den Floor" in p.stdout
+    run("entry_sheet.py", tmp_path / "estimate.json", "--out", tmp_path)
+    with pdfplumber.open(tmp_path / "Doe - Xactimate Entry Sheet.pdf") as pdf:
+        sheet = " ".join(pg.extract_text() for pg in pdf.pages)
+    assert "Texture drywall" in sheet and "Vinyl plank" not in sheet and "Dishwasher" not in sheet and "optional" not in sheet
+
+
+def test_joining_an_option_never_hides_base_work_without_bullets(tmp_path):
+    data = job(accepted_options=["Pantry Repairs"])
+    data["trades"] = [t for t in data["trades"] if t["trade"] != "Drywall" or t.get("option")]
+    agreement = " ".join(render(tmp_path, data)[0]["Reconstruction Agreement"])
+    assert "Texture the pantry" in agreement and "hung, taped, ready for texture" in agreement
+
+
+def test_owner_doing_everything_still_renders(tmp_path):
+    data = job(owner_doing=["Dishwasher"])
+    data["sections"] = [{"name": "Kitchen", "items": data["sections"][0]["items"][2:]}]
+    assert totals(render(tmp_path, data)[0]) == {"0.00"}

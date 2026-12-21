@@ -30,6 +30,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 sys.path.insert(0, str(Path(__file__).parent))
 from file_names import file_stem, safe  # noqa: E402
+from render import apply_choice  # noqa: E402
 from xactimate_pdf import GROUP_ORDER, group_of  # noqa: E402
 
 REFS = Path(__file__).resolve().parent.parent / "references"
@@ -142,7 +143,7 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("."))
     ap.add_argument("--name", help="file name stem (default: the customer's last name)")
     a = ap.parse_args(argv)
-    data = json.loads(a.estimate.read_text(encoding="utf-8"))
+    data = apply_choice(json.loads(a.estimate.read_text(encoding="utf-8")))     # just what the customer picked, if he has
     stem = safe(a.name) or file_stem(data)
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{stem} - Xactimate Entry Sheet.pdf"

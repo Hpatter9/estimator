@@ -18,7 +18,7 @@ def safe(name: str) -> str:
 
 
 def file_stem(data: dict, fallback: str = "Estimate") -> str:
-    cust = " ".join(str(data.get("customer") or "").split())
+    cust = " ".join(str(data.get("customer") or "").split()).rstrip(", ")
     if ORG.search(cust):
         name = cust
     else:
