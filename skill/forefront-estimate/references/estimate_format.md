@@ -84,7 +84,8 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 
 ## Totals (render.py does all the math)
 
-- O&P per line = extended × (overhead + profit), rounded per line like Xactimate.
+- O&P per line = extended × overhead plus extended × profit, each rounded to the cent like Xactimate. A line read from
+  an Xactimate PDF keeps the O&P printed on it.
 - Trade total on the customer documents = sum of line totals with O&P × (1 + markup).
 - Scope total = sum of its trade totals. Billing = 50% / 40% / 10% (company.json), rounded half-up, the final
   payment takes the remainder.
