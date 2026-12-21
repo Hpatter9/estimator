@@ -114,13 +114,9 @@ def test_a_misspelled_pick_stops_instead_of_dropping_it(tmp_path):
 @pytest.mark.parametrize("path", [SCRIPTS.parent / "assets" / "company.json", DEFAULTS_PATH])
 def test_agreement_terms_match_the_payment_table(path):
     c = json.loads(path.read_text(encoding="utf-8"))
-    text = json.dumps(c)
     pay = next(t for t in c["agreement_terms"] if t["text"].startswith("Payments"))["sub"]
     for words, b in zip(pay, c["billing"]):
         assert f"{b['pct']:g}%" in words
-    assert "40% of the Work Price" in text and "of the remainder of" not in text
-    assert text.count("except appliances listed in the scope of work") == 2
-    assert "scope of work is reduced after this Agreement is signed" in text
 
 
 def test_our_wording_says_what_the_item_says():

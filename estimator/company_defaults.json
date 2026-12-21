@@ -149,7 +149,7 @@
       "items": [
         "Owner is responsible for removing all personal items, valuables, decor, fragile items, and contents from the work area prior to the start of work. This includes items located inside or on furniture, cabinets, and drawers. Furniture must be emptied before any movement.",
         "Contractor will move large furniture only as necessary to complete the work. Contractor is not responsible for damage to furniture or contents resulting from: pre-existing damage, wear, or prior repairs; age, deterioration, or weakened materials; loose joints, veneers, finishes, or inferior construction; items left inside, on, or attached to furniture.",
-        "Contractor does not move, disconnect, or handle electronics, appliances, or audio/visual equipment, except appliances listed in the scope of work. Owner is responsible for removing or arranging removal of all other such items prior to work. Any such items left in the work area are at Owner's risk.",
+        "Contractor does not move, disconnect, or handle electronics, appliances, or audio/visual equipment. Owner is responsible for removing or arranging removal of these items prior to work. Any such items left in the work area are at Owner's risk.",
         "Owner acknowledges that construction activities may involve vibration, dust, and incidental contact. Contractor is not responsible for damage to contents, furniture, or personal property that remain in the work area and were not removed or protected by Owner.",
         "Contractor does not document pre-existing condition of contents or furniture unless specifically noted in writing prior to the start of work. Any concerns regarding existing damage must be identified by Owner before work begins."
       ]
@@ -158,14 +158,14 @@
   "agreement_terms_intro": "I am the Owner or Authorized Representative (hereinafter \"Owner\") of the jobsite address at which work is to be done.",
   "agreement_terms": [
     {
-      "text": "Price: Forefront Building & Restoration (\"FF\") proposes to furnish all the materials, except those this Agreement lists as supplied by Owner, and perform all the labor necessary for the completion of the attached scope (\"Work\") at the above address for the amount listed above (\"Work Price\"), plus change orders, additional work, supplementals, or open items. FF requires a deposit in the amount listed above. The Deposit covers mobilization, overhead, supervision, scheduling, materials, permits, and other initial costs.",
+      "text": "Price: Forefront Building & Restoration (\"FF\") proposes to furnish all the materials and perform all the labor necessary for the completion of the attached scope (\"Work\") at the above address for the amount listed above (\"Work Price\"), plus change orders, additional work, supplementals, or open items. FF requires a deposit in the amount listed above. The Deposit covers mobilization, overhead, supervision, scheduling, materials, permits, and other initial costs.",
       "sub": []
     },
     {
       "text": "Payments: Owner understands and shall abide by the following payment schedule:",
       "sub": [
-        "Initial Deposit: 50% of the Work Price, due and payable at signing, prior to the commencement of any work. The Initial Deposit will secure scheduling and cover costs associated with initial labor, materials, and project mobilization, including but not limited to demolition, framing, and any rough-in phases.",
-        "Progress Payment: 40% of the Work Price or ACV released by insurance provider, due upon substantial completion of approximately 50% of the Work, as determined by Forefront in accordance with internal production benchmarks and as indicated in the Project Schedule prior to commencement of any Work. Owner understands and agrees that, at this stage, portions of the Work, including but not limited to electrical, plumbing, or mechanical installations, may not be fully visible but shall constitute a significant portion of labor and material costs incurred to date.",
+        "Initial Deposit: 50% of the Work Price, due and payable prior to the commencement of any work. The Initial Deposit will secure scheduling and cover costs associated with initial labor, materials, and project mobilization, including but not limited to demolition, framing, and any rough-in phases.",
+        "Progress Payment: 40% of the remainder of the Work Price or ACV released by insurance provider, due upon substantial completion of approximately 50% of the Work, as determined by Forefront in accordance with internal production benchmarks and as indicated in the Project Schedule prior to commencement of any Work. Owner understands and agrees that, at this stage, portions of the Work, including but not limited to electrical, plumbing, or mechanical installations, may not be fully visible but shall constitute a significant portion of labor and material costs incurred to date.",
         "Final Payment: 10% remaining balance of the Work Price, due upon completion of the Work and Owner acceptance."
       ]
     },
@@ -194,7 +194,7 @@
       "sub": []
     },
     {
-      "text": "Electronics: Contractor does not move, disconnect or handle electronics, appliances, or audio/visual equipment, except appliances listed in the scope of work. Owner must remove all other such items prior to work.",
+      "text": "Electronics: Contractor does not move, disconnect or handle electronics, appliances, or audio/visual equipment. Owner must remove these items prior to work.",
       "sub": []
     },
     {
@@ -210,7 +210,7 @@
       "sub": []
     },
     {
-      "text": "Extra work / change orders: Any changes in the work that result in additional cost will be disclosed to Owner. Out of pocket costs will require Owner approval. Insurance supplementals do not require approval. If the overall scope of work is reduced after this Agreement is signed, overhead and profit will still apply to the overall price.",
+      "text": "Extra work / change orders: Any changes in the work that result in additional cost will be disclosed to Owner. Out of pocket costs will require Owner approval. Insurance supplementals do not require approval. If the overall scope of work is reduced, overhead and profit will still apply to the overall price.",
       "sub": []
     },
     {
