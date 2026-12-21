@@ -532,13 +532,13 @@ def test_read_scan_shows_warnings_and_rooms_in_pieces(tmp_path):
     room = lambda name, **k: {"name": name, "ceilingHeightFt": 8, "floorAreaSF": 100, "perimeterLF": 10, "walls": wall, **k}
     f = tmp_path / "room-scan-9001.json"
     f.write_text(json.dumps({"app": "Keystone Scan", "jobNumber": 9001, "jobName": "Sample", "rooms": [
-        room("Hall", check=["It overlaps Den by about 20 SF, counted in both."], space="s1"),
-        room("Hall", space="s1"), room("Den", check={"overlap": "Overlaps Hall by 20 SF"}),
+        room("Hall", check=["It overlaps Den by about 20 SF, counted in both."]),
+        room("Hall", parts=2, overlapSF=24.4), room("Den", check={"overlap": "Overlaps Hall by 20 SF"}),
         room("Loft", check=None, ceilingAreaSF=130, ceilingTyped=True)]}))
     out = run("read_scan.py", f, "--json", tmp_path / "rooms.json")
     rooms = json.loads((tmp_path / "rooms.json").read_text())
     assert "CHECK THESE SIZES" in out and "! Hall (1): It overlaps Den" in out and "! Den: Overlaps Hall by 20 SF" in out
-    assert "One room scanned in 2 pieces: Hall (1), Hall (2). Together: floor 200.00 SF, walls 160.00 SF" in out
+    assert "Hall (2): scanned in 2 parts, already put together above; the 24 SF seen twice is counted once" in out
     assert [r["check"] for r in rooms][1:] == [[], ["Overlaps Hall by 20 SF"], []]
     assert rooms[3]["ceiling_sf"] == 130 and rooms[0]["ceiling_sf"] is None
 

@@ -84,7 +84,7 @@ tool to spread out usage. Where a tool differs:
   (tub, toilet, vanity...). Use those numbers as they are; the heights are measured, so no 8' assumption. If the user
   gives a different height, pass `--height "Kitchen=9"`. Lines marked "!" under "CHECK THESE SIZES" are the scanner's own
   warnings (rooms that overlap, a size it isn't sure of): settle each one from the plan or the photos, or ask, before
-  using that room's numbers. A room scanned in several pieces is listed with its total. Its "Room notes" lines are what Hunter typed on a room in the
+  using that room's numbers. A big room scanned in parts is already put together, with the overlap counted once; the script says which. Its "Room notes" lines are what Hunter typed on a room in the
   app (damage, materials, what's being replaced): use them with the walk transcript, and ask when they leave something
   open. Curved walls are measured along the curve, and a wall with a sloped or vaulted top counts its real area.
   Stairs, railings and anything else the scanner can't see are listed under the room as Hunter added them (steps,

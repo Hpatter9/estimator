@@ -7,7 +7,7 @@ AI, no extra packages.
 
 Prints one line per room: ceiling height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter
 LF (doorways and open walls taken out: that's the baseboard run) and ceiling perimeter LF, then the scanner's warnings
-(a size to check, rooms that overlap), rooms scanned in several pieces with their total, and each room's doors,
+(a size to check, rooms that overlap), big rooms that were scanned in parts and put together, and each room's doors,
 windows, openings and the fixtures the scanner recognised. The numbers come straight from the scan, so they're not
 read off a picture. --height replaces a room's measured ceiling height (wall SF is worked out again from it).
 """
@@ -39,7 +39,8 @@ class ScanRoom:
     notes: str = ""
     # The scanner's own warnings: read them before using the room's numbers.
     check: list[str] = field(default_factory=list)
-    space: str = ""                      # the same on every piece of one room that was scanned in pieces
+    parts: int = 1                       # a big room scanned in parts: the app has already put them together
+    overlap_sf: float = 0.0              # floor seen by more than one part, counted once
     ceiling_sf: float | None = None      # only when it isn't the floor: a sloped ceiling's real area, typed by Hunter
 
 
@@ -107,7 +108,8 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             walls_lf=[round(w.get("lengthFt", 0), 2) for w in walls],
             notes=(r.get("notes") or "").strip(),
             check=_checks(r.get("check")),
-            space=str(r.get("space") or ""),
+            parts=int(r.get("parts") or 1),
+            overlap_sf=round(float(r.get("overlapSF") or 0), 2),
             ceiling_sf=round(r["ceilingAreaSF"], 2) if r.get("ceilingTyped") and r.get("ceilingAreaSF") else None,
         ))
     # Two rooms with the same name get (1), (2), as the ESX reader did.
@@ -148,16 +150,10 @@ def main(argv=None) -> int:
             for c in r.check:
                 print(f"  ! {r.name}: {c}")
         print()
-    spaces: dict[str, list[ScanRoom]] = {}
     for r in rooms:
-        if r.space:
-            spaces.setdefault(r.space, []).append(r)
-    for same in spaces.values():
-        if len(same) > 1:
-            total = lambda k: f"{sum(getattr(r, k) for r in same):.2f}"
-            twice = " (any overlap warned about above is counted twice in this)" if any(r.check for r in same) else ""
-            print(f"  One room scanned in {len(same)} pieces: {', '.join(r.name for r in same)}. Together: floor {total('floor_sf')} SF, "
-                  f"walls {total('wall_sf')} SF, floor perimeter {total('floor_perimeter_lf')} LF, ceiling perimeter {total('ceiling_perimeter_lf')} LF{twice}")
+        if r.parts > 1:
+            seen = f"; the {r.overlap_sf:.0f} SF seen twice is counted once" if r.overlap_sf else ""
+            print(f"  {r.name}: scanned in {r.parts} parts, already put together above{seen}")
     for r in rooms:
         if r.ceiling_sf:
             print(f"  {r.name}: ceiling {r.ceiling_sf:.2f} SF (typed in the app; not the same as the floor)")
