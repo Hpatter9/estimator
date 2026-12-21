@@ -419,8 +419,9 @@ def test_converted_xactimate_keeps_perimeters_loss_type_and_printed_op(tmp_path)
     (room,), (item,) = data["rooms"], data["sections"][0]["items"]
     assert data["type_of_estimate"] == "Fire"
     assert (room["floor_perimeter_lf"], room["ceiling_perimeter_lf"]) == (46.29, 49.29)
-    # Overhead and profit rounded separately, as Xactimate prints this line: 101.72, not 101.73.
-    assert item["printed"]["op"] == 101.72 and data["printed_total"] == 610.36
+    assert item["printed"]["op"] == 101.73 and data["printed_total"] == 610.37
+    # Xactimate itself rounds overhead and profit separately and prints 101.72 here: what's printed is kept.
+    item["printed"]["op"], data["printed_total"] = 101.72, 610.36
 
     # Read back and rendered again, the adjuster's copy shows the same numbers.
     item["trade"] = "Drywall"

@@ -199,9 +199,8 @@ class Job:
         if was and i.get("price_source") == "xactimate" and was.get("op") is not None and was.get("op_pct") == self.op_pct and all(
                 float(i.get(k, 0) or 0) == float(was.get(k) or 0) for k in ("quantity", "unit_price", "tax")):
             return float(was["op"])
-        # Overhead and profit are each rounded to the cent, as on Xactimate's own lines (187 SF x $2.72 -> 101.72).
-        oh = float(self.d.get("overhead_pct", self.c.get("overhead_pct", 10)))
-        return r2(r2(self.ext(i) * oh / 100) + r2(self.ext(i) * (self.op_pct - oh) / 100))
+        # Rounded once per line, as it always has been: a revised estimate must keep the totals already sent.
+        return r2(self.ext(i) * self.op_pct / 100)
 
     def tax(self, i) -> float:
         """Sales tax on the line: its own "tax" when it has one, else the job's tax_pct. Every document uses this."""
