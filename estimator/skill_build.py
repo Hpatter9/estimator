@@ -188,8 +188,9 @@ def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dic
         for _, item in est.all_items():
             if item.unit_price <= 0:
                 continue
-            key = (_norm(item.description), item.unit.upper())
-            groups[key].append((item.description, item.unit_price, item.quantity, _as_date(est.estimate_date)))
+            desc = FOOTER.sub("", item.description)
+            key = (_norm(desc), item.unit.upper())
+            groups[key].append((desc, item.unit_price, item.quantity, _as_date(est.estimate_date)))
             if item.group:
                 trade_votes[key][item.group] += 1
     dated = [u[3] for uses in groups.values() for u in uses if u[3]]
@@ -220,6 +221,10 @@ def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dic
         })
     rows.sort(key=lambda r: (-r["times_used"], r["description"]))
     return rows, {"as_of": as_of.isoformat(), "trend_pct_per_year": round(trend * 100, 2)}
+
+
+# A past estimate's page footer ("SMITH_123_REC 7/9/2026 Page: 94") read as the end of an item. It names a customer.
+FOOTER = re.compile(r"\s+\S+\s+\d{1,2}/\d{1,2}/\d{4}\s+Page:?\s*\d+\s*$")
 
 
 def _norm(d: str) -> str:

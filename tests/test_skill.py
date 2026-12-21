@@ -349,3 +349,11 @@ def test_entry_sheet(tmp_path):
     out = run("entry_sheet.py", tmp_path / "estimate.json", "--out", tmp_path / "out")
     assert (tmp_path / "out" / "Doe - Xactimate Entry Sheet.pdf").exists()
     assert "2 lines, 1 without a code on file" in out and "? Gold-plated widget" in out
+
+
+def test_no_customer_names_in_the_price_files():
+    """The repo is public: page footers from past estimates carry customers' names."""
+    assert skill_build.FOOTER.sub("", "Final cleaning - Residential SMITH_123_REC 7/9/2026 Page: 94") == "Final cleaning - Residential"
+    assert skill_build.FOOTER.sub("", 'Cove base, 4" high') == 'Cove base, 4" high'
+    for f in (skill_build.SKILL / "references").glob("*.csv"):
+        assert not [ln for ln in f.read_text(encoding="utf-8").splitlines() if "Page:" in ln], f.name

@@ -1553,7 +1553,6 @@ Bathroom ventilation fan cover - Detach & reset,EA,14.29,14.29,14.29,14.29,1,1.0
 Bathtub - Large,EA,1664.93,1664.93,1664.93,1664.93,1,1.0,Tub
 Bathtub - freestanding,EA,1325.93,1325.93,1325.93,1325.93,1,1.0,Tub
 Bathtub faucet (no shower) - High grade,EA,358.6,358.6,358.6,358.6,1,1.0,Shower with Tub
-"Batt insulation - 6"" - R19 - paper / foil faced CHEIN-SUPPS 3/13/2026 Page: 5",SF,1.45,1.45,1.45,1.45,1,1131.89,Insulation
 "Batt insulation - 6"" - R21 - unfaced batt",SF,1.74,1.74,1.74,1.74,1,698.28,Insulation
 Batt insulation - Add-on for confined spaces,SF,2.42,2.42,2.42,2.42,1,60.0,Insulation
 Belly paper repair (underbelly material) - mobile home,SF,1.97,1.97,1.97,1.97,1,951.08,
@@ -1580,9 +1579,6 @@ Carpet - Commercial Rubber Transition,LF,3.38,3.38,3.38,3.38,1,9.0,Carpet
 Carpet - Detach & relay,SF,1.03,1.03,1.03,1.03,1,329.0,Carpet
 Carpet Cleaning BId Item,EA,450.0,450.0,450.0,450.0,1,1.0,Equipment
 "Casing - 4"" - hardwood",LF,5.28,5.28,5.28,5.28,1,20.0,Baseboard and Casing
-"Ceiling diffusers/grills - circular - 8""-10"" diameter STARR_1184_REC 7/9/2026 Page: 94",EA,50.81,50.81,50.81,50.81,1,1.0,HVAC
-"Ceiling diffusers/grills - circular - 8""-10"" diameter STARR_1184_REC 8/21/2026 Page: 92",EA,50.81,50.81,50.81,50.81,1,1.0,HVAC
-"Ceiling diffusers/grills - circular - 8""-10"" diameter STARR_1184_REC 9/4/2026 Page: 92",EA,50.81,50.81,50.81,50.81,1,1.0,HVAC
 Ceramic tile base - Premium grade,LF,31.67,31.67,31.67,31.67,1,18.6,Tile Floor
 "Chemical gas and odor neutralization cartridge - 16"" x 16""",EA,150.26,150.26,150.26,150.26,1,1.0,
 Claw-foot tub/shower faucet (finish trim) - Reset,EA,184.82,184.82,184.82,184.82,1,1.0,Plumbing
@@ -1662,7 +1658,6 @@ Containment Barrier - tension post (per day),DA,3.35,3.35,3.35,3.35,1,2.0,
 Content Manipulation charge - Hallway and Living Room Hallway Closet (2)Office Closet (1) To carefully move the contents around for the carpet installation.,HR,95.0,95.0,95.0,95.0,1,12.0,Contents
 Content Manipulation charge - per LLoowweerr CCaabb ((BB66)) hour,HR,95.0,95.0,95.0,95.0,1,2.0,Contents
 Content Manipulation charge - per hour - after hours,HR,93.33,93.33,93.33,93.33,1,6.0,Demo
-Content Manipulation charge - per hour MARTINDALE_130_REC 2/16/2026 Page: 19,HR,55.12,55.12,55.12,55.12,1,2.0,Contents
 Contents - move out then reset - Lower Cabi2 (B4) Small room,EA,88.14,88.14,88.14,88.14,1,1.0,Contents
 Countertop - flat laid plastic lam. - Detach - after hours,LF,15.11,15.11,15.11,15.11,1,2.0,Demo
 Countertop - solid surface,SF,67.57,67.57,67.57,67.57,1,4.0,Cabinets & Sink
@@ -1715,19 +1710,14 @@ Fill holes in grout lines,EA,550.0,550.0,550.0,550.0,1,1.0,Tile Floor
 Final cleaning - construction -,SF,0.43,0.43,0.43,0.43,1,717.92,Cleaning
 Final cleaning - construction - Dining Room Residential Bedroom 3 Closet,SF,0.45,0.45,0.45,0.45,1,25.58,Cleaning
 Final cleaning - construction - Residential BBaatthhrroooomm,SF,0.28,0.28,0.28,0.28,1,17.71,Cleaning
-Final cleaning - construction - Residential BELVILL_1667_REC 9/14/2026 Page: 9,SF,0.41,0.41,0.41,0.41,1,315.18,Cleaning
 Final cleaning - construction - Residential Bedroom 6 (1) Primary Bedroom,SF,0.28,0.28,0.28,0.28,1,89.39,Cleaning
 Final cleaning - construction - Residential Extra Room,SF,0.28,0.28,0.28,0.28,1,142.59,Cleaning
-Final cleaning - construction - Residential FLOWERS_4525_LVP 1/5/2026 Page: 12,SF,0.3,0.3,0.3,0.3,1,56.97,Cleaning
 Final cleaning - construction - Residential Kitchen Bedroom 3 Bedroom 2 Dining Room Bedroom 3 Closet,SF,0.45,0.45,0.45,0.45,1,90.21,Appliances
-Final cleaning - construction - Residential MORRIS_11160_REC1 11/17/2025 Page: 4,SF,0.48,0.48,0.48,0.48,1,110.08,Cleaning
 Final cleaning - construction - Residential Mantel (B1) Hearth (B2),SF,0.54,0.54,0.54,0.54,1,21.05,Cleaning
 Final cleaning - construction - SSiinnkk BBaassee ((BB44)) LLoowweerr CCaabb ((BB55)) KKiittcchheenn,SF,0.48,0.48,0.48,0.48,1,98.6,Cleaning
 Floor Covering - Wood (Bid Item),EA,15090.0,15090.0,15090.0,15090.0,1,1.0,Flooring General Conditions
 Floor leveling cement - Light,SF,2.12,2.12,2.12,2.12,1,100.92,Flooring
 Floor prep (scrape rest of glue from pad),SF,0.81,0.81,0.81,0.81,1,167.65,Carpet
-Floor protection - heavy paper and tape FAITH_50_#78_REC-1 3/13/2026 Page: 6,SF,0.45,0.45,0.45,0.45,1,114.86,Flooring
-Floor protection - heavy paper and tape FAITH_50_747680_REC 2/13/2026 Page: 6,SF,0.45,0.45,0.45,0.45,1,114.86,Flooring
 Fluorescent - four tube - 4' - fixture w/lens,EA,153.29,153.29,153.29,153.29,1,1.0,Light Fixture
 "Foam pipe insulation - 1"" wall for 1"" to 1 1/2"" pipe",LF,7.67,7.67,7.67,7.67,1,12.0,Pipe Insulation
 Framing & Rough Carpentry (Bid,EA,28328.02,28328.02,28328.02,28328.02,1,1.0,Framing Supplement
@@ -1735,7 +1725,6 @@ Framing & Rough Carpentry (Bid Item),EA,38202.0,38202.0,38202.0,38202.0,1,1.0,De
 French double door set - Interior - pre-hung unit,EA,995.15,995.15,995.15,995.15,1,1.0,Doors
 "Furnace - check, clean, replace filters and service",EA,219.65,219.65,219.65,219.65,1,1.0,Flooring General Conditions
 Garage Door Replacement,EA,7522.85,7522.85,7522.85,7522.85,1,1.0,Supplements
-Garbage disposal / disposer - Detach & reset JOHNSON-LONGMONT-R-1 3/12/2026 Page: 4,EA,235.94,235.94,235.94,235.94,1,1.0,Appliances
 Garbage disposal / disposer - Install,EA,235.94,235.94,235.94,235.94,1,1.0,Appliances
 Gas/water line cap/plug - per cap,EA,21.02,21.02,21.02,21.02,1,2.0,Cabs
 "Generator - 6,000 watt - portable (per day)",DA,79.78,79.78,79.78,79.78,1,3.0,
@@ -1795,7 +1784,6 @@ Install Vinyl tile,SF,1.74,1.74,1.74,1.74,1,30.8,Flooring
 Install Water filtration system - under sink,EA,105.02,105.02,105.02,105.02,1,1.0,Plumbing
 Insulation - Extra Insulation,EA,966.73,966.73,966.73,966.73,1,1.0,Insulation
 Insurance Adjustment to Match Scope,EA,1183.23,1183.23,1183.23,1183.23,1,1.0,Insurance Adjustment
-Interior door - Detach & reset - slab only WW360_1336-ALL 9/1/2026 Page: 11,EA,27.24,27.24,27.24,27.24,1,2.0,Door
 Job-site moving/storage container - 20' long (per month),MO,275.0,275.0,275.0,275.0,1,1.0,
 Labor to install joist - floor or ceiling - 2x10,LF,2.3,2.3,2.3,2.3,1,46.0,Temporary Shoring
 Labor to repair floor joists and subfloor,HR,83.91,83.91,83.91,83.91,1,4.0,Cleaning
@@ -1807,9 +1795,6 @@ Light fixture - Premium grade,EA,217.94,217.94,217.94,217.94,1,1.0,Electrical
 Light fixture - Reset - Large,EA,139.22,139.22,139.22,139.22,1,1.0,Electrical
 Light fixture Bedroom Closet (1) PrimarBy aBthattuhbro2o (mB 1B)aBthaBttuhabrthotoumb3 B (aBth1t)ub,EA,80.53,80.53,80.53,80.53,1,1.0,Light Fixture
 Mask and cover register / air return,EA,6.63,6.63,6.63,6.63,1,12.0,Hardwood General Conditions
-Mask and prep for paint - tape only (per LF) MOON_17024_REC 8/4/2026 Page: 14,LF,0.7,0.7,0.7,0.7,1,16.0,Doors and Casing
-Mask and prep for paint - tape only (per LF) REINHOLTZ_9926_REC 2/17/2026 Page: 10,LF,0.67,0.67,0.67,0.67,1,17.0,Door and Casing
-Mask and prep for paint - tape only (per LF) REINHOLTZ_9926_REC 2/2/2026 Page: 10,LF,0.67,0.67,0.67,0.67,1,17.0,Door and Casing
 Mask the floor per square foot - plastic and tape - 4 mil PPrriimmaarryy BBeeddrroooomm Painting above finished floors will require masking to prevent damage to those floor materials.,SF,0.29,0.29,0.29,0.29,1,16.23,Paint
 Master Lock + Chain,EA,62.0,62.0,62.0,62.0,1,1.0,
 "Material Only Underlayment - 3/4"" OSB - tongue and groove",SF,0.96,0.96,0.96,0.96,1,32.0,Cleaning
@@ -1832,16 +1817,11 @@ Paint Brick **option,HR,74.97,74.97,74.97,74.97,1,4.0,
 Paint baseboard - one coat Built in shelving (B1),LF,1.02,1.02,1.02,1.02,1,41.35,Baseboard
 Paint baseboard - one coat Hallway,LF,1.02,1.02,1.02,1.02,1,47.77,Baseboard
 Paint baseboard - two coats PrimarBy aBthattuhbro2Bo (amBBtha 1Brt)ohaottuhmbtu 3Bb (aBB th1e t d)u r b oom Closet (1),LF,1.7,1.7,1.7,1.7,1,47.26,Baseboard
-Paint bifold door set - slab only - 2 coats (per side) MOON_17024_REC 8/4/2026 Page: 26,EA,59.69,59.69,59.69,59.69,1,1.0,Doors and Casings
 Paint cab face,HR,74.85,74.85,74.85,74.85,1,8.0,Cab Repair
 Paint corner trim - one coat Hearth (B2),LF,1.36,1.36,1.36,1.36,1,24.0,Wall Paneling
-Paint door or window opening - 2 coats (per side) STARR_1184_REC 7/9/2026 Page: 41,EA,36.4,36.4,36.4,36.4,1,1.0,Doors and Casing
-Paint door or window opening - 2 coats (per side) STARR_1184_REC 8/21/2026 Page: 63,EA,36.4,36.4,36.4,36.4,1,1.0,Doors and Casing
-Paint door or window opening - 2 coats (per side) STARR_1184_REC 9/4/2026 Page: 63,EA,36.4,36.4,36.4,36.4,1,1.0,Doors and Casing
 Paint overhead door - Large - 2,EA,203.94,203.94,203.94,203.94,1,0.0,Garage Door
 Paint single bifold door - slab only - 2 coats (per side),EA,34.09,34.09,34.09,34.09,1,1.0,Doors
 Paint the ceiling - one coat - 2 colors,SF,0.93,0.93,0.93,0.93,1,271.94,Paint
-Paint the walls and ceiling - one coat - 2 colors MOTTRAM_1532_INSTALL 5/8/2025 Page: 10,SF,0.62,0.62,0.62,0.62,1,371.9,Paint
 Paint the walls and ceiling - two coats HHaallllwwaayy,SF,1.15,1.15,1.15,1.15,1,124.67,Paint
 Painting - Faux (special effects) - 2 part,SF,2.66,2.66,2.66,2.66,1,207.0,Paint
 Painting - Faux (special effects) - 3 part,SF,3.45,3.45,3.45,3.45,1,117.27,Paint
@@ -1866,15 +1846,12 @@ R&R Corner trim,LF,2.78,2.78,2.78,2.78,1,56.0,Wallpaper
 R&R Countertop - flat laid plastic laminate,LF,55.91,55.91,55.91,55.91,1,4.0,Vanity
 R&R Countertop - post formed plastic laminate,LF,61.98,61.98,61.98,61.98,1,1.0,Cabs
 R&R Countertop - solid surface,SF,74.02,74.02,74.02,74.02,1,14.17,Countertop - *****OPTIONAL*****
-"R&R Cove base molding - rubber or vinyl, 4"" high RIO_4725_REVISED 2/4/2026 Page: 5",LF,2.91,2.91,2.91,2.91,1,80.54,Cove Base
 R&R Deck planking - treated lumber (per SF),SF,11.8,11.8,11.8,11.8,1,78.0,Deck Boards
 "R&R Door numbers/letters - plastic or metal - up to 4""",EA,23.62,23.62,23.62,23.62,1,1.0,
 R&R Ductwork system - hot or cold air - 1200 to 1599 SF home,EA,8206.2,8206.2,8206.2,8206.2,1,1.0,HVAC
 R&R Exterior door - solid alder - paneled,EA,1521.15,1521.15,1521.15,1521.15,1,1.0,Doors
 "R&R Fiberglass duct wrap, 1 1/2"" thick",SF,7.72,7.72,7.72,7.72,1,24.0,HVAC
 R&R Flat trim for wallpaper seams,LF,2.78,2.78,2.78,2.78,1,16.0,Wallpaper
-R&R Floor drain - tub/shower - metal/plastic PRADO_8411_REC 1/13/2026 Page: 9,EA,63.13,63.13,63.13,63.13,1,1.0,Shower
-R&R Floor drain - tub/shower - metal/plastic PRADO_8411_REC 1/9/2026 Page: 9,EA,63.13,63.13,63.13,63.13,1,1.0,Shower
 R&R Fluorescent - four tube - 4' - fixture w/lens,EA,172.85,172.85,172.85,172.85,1,1.0,Light Fixture
 R&R Handrail - detailed profile - hardwood - wall mounted,LF,22.0,22.0,22.0,22.0,1,14.0,Handrail
 R&R Hanging light fixture,EA,125.35,125.35,125.35,125.35,1,1.0,Lights
@@ -1891,11 +1868,7 @@ R&R Linear Floor Drain,EA,464.08,464.08,464.08,464.08,1,1.0,Shower
 "R&R Mixing valve - brass - 1/2""",EA,209.58,209.58,209.58,209.58,1,1.0,Shower
 R&R Overhead (garage) door,EA,522.43,522.43,522.43,522.43,1,0.0,Garage Door
 R&R Overhead door panel - 13',EA,673.01,673.01,673.01,673.01,1,0.0,Garage Door
-R&R P-trap assembly - ABS (plastic) ROYSTER_1973_REV_INS 6/6/2025 Page: 4,EA,115.67,115.67,115.67,115.67,1,1.0,Cabinets & Sink
 R&R Plumbing fixture supply,EA,33.58,33.58,33.58,33.58,1,4.0,Countertop - *****OPTIONAL*****
-R&R Plumbing fixture supply line BEST_1621_REC1 12/2/2025 Page: 13,EA,33.93,33.93,33.93,33.93,1,1.0,Plumbing
-R&R Plumbing fixture supply line STARR_1184_REC 8/21/2026 Page: 107,EA,33.72,33.72,33.72,33.72,1,2.0,Vanity
-R&R Plumbing fixture supply line STARR_1184_REC 9/4/2026 Page: 107,EA,33.72,33.72,33.72,33.72,1,2.0,Vanity
 "R&R Screen door - metal - 30"" - 36"" - full screen (no glass)",EA,272.2,272.2,272.2,272.2,1,2.0,Door
 "R&R Sheathing - plywood - 3/4"" CDX",SF,3.86,3.86,3.86,3.86,1,9.03,Flooring
 "R&R Shelving - 16"" - in place",LF,15.09,15.09,15.09,15.09,1,6.0,Shelving
@@ -1923,7 +1896,6 @@ R&R Water heater - 40 gallon - Electric - 9 yr PrimarBy aBthattuhbro2o (mBBa 1BB
 R&R Window sill - stain grade,LF,5.73,5.73,5.73,5.73,1,5.0,Window Trim
 Range - electric - Remove & reset Primary Bedroom Primary BathroomBathroom,EA,64.37,64.37,64.37,64.37,1,1.0,Appliances
 Range hood - add on cost for ceiling mount/island hood,EA,429.61,429.61,429.61,429.61,1,1.0,HVAC
-Recessed light fixture - Detach & reset entire unit BEST_1621_REC 9/12/2025 Page: 13,EA,142.32,142.32,142.32,142.32,1,1.0,Shower
 "Recessed light fixture - canless LED - up to 8""",EA,65.98,65.98,65.98,65.98,1,4.0,Lights
 Reducer strip,LF,7.63,7.63,7.63,7.63,1,6.0,Flooring
 Refrig. water line - Disconnect & reconnect - with repairs,EA,113.75,113.75,113.75,113.75,1,1.0,Appliances
@@ -1968,9 +1940,7 @@ Rubber Flooring Install,EA,3.0,3.0,3.0,3.0,1,184.43,
 Sand exposed framing - Walls,SF,2.91,2.91,2.91,2.91,1,100.0,Demo
 Scaffolding (Bid Item),EA,1900.0,1900.0,1900.0,1900.0,1,1.0,
 Seal & paint single garage door opening & trim,EA,112.43,112.43,112.43,112.43,1,1.0,Painting
-Seal & paint window stool and apron MOON_17024_REC 9/8/2026 Page: 40,LF,4.54,4.54,4.54,4.54,1,6.0,Doors and Casing
 Seal (1 coat) & paint (1 coat) baseboard Primary BedroomPrimary BathrooBmathroom VaniVtya1n(itBy23)(B2) Bedroom,LF,1.76,1.76,1.76,1.76,1,48.12,Baseboard
-Seal (1 coat) & paint (1 coat) baseboard RICHARDSON_1200_REC 4/29/2025 Page: 6,LF,1.77,1.77,1.77,1.77,1,27.46,Baseboard
 Seal attic framing (shellac) - up to 5/12,SF,1.78,1.78,1.78,1.78,1,1250.0,Sealing
 Seal more than the ceiling perimeter w/PVA primer - one coat,SF,0.65,0.65,0.65,0.65,1,89.22,Drywall
 Seal more than the floor perimeter with fungicidal/bacterial inhibitor - one coat,SF,1.49,1.49,1.49,1.49,1,29.54,Drywall
