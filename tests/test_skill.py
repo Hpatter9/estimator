@@ -479,6 +479,53 @@ def test_shading_a_big_plan_is_quick_and_a_one_room_plan_works():
     assert room_mask(one, {"at": [0.5, 0.5]}, others=[[0.2, 0.2]]) is None
 
 
+def test_shading_most_of_the_plan_says_to_look(tmp_path, capsys):
+    from PIL import ImageDraw
+    sys.path.insert(0, str(SCRIPTS))
+    from highlight_room import room_mask
+    from itemized_pdf import _shaded
+    # A house whose left room is open to the one below right: with no other room listed, only the message can tell.
+    plan = Image.new("RGB", (900, 700), "white")
+    d = ImageDraw.Draw(plan)
+    d.rectangle([27, 21, 873, 679], outline="black", width=4)
+    d.line([450, 21, 450, 490], fill="black", width=4)
+    d.line([450, 350, 873, 350], fill="black", width=4)
+    plan.save(tmp_path / "plan.png")
+    left = {"at": [0.25, 0.5]}
+    # An entry left empty for another room doesn't lose this one's shading.
+    assert _shaded({"image": str(tmp_path / "plan.png"), "rooms": {"Living Room": left, "Den": None}}, "Living Room")
+    assert "! Living Room: the shading covers 65% of the plan" in capsys.readouterr().err
+    left["cuts"] = [[0.5, 0.7, 0.5, 0.97]]
+    assert _shaded({"image": str(tmp_path / "plan.png"), "rooms": {"Living Room": left}}, "Living Room")
+    assert capsys.readouterr().err == ""
+    # Two sections that share one room (the same point) aren't a leak into each other.
+    one = Image.new("RGB", (1000, 750), "white")
+    ImageDraw.Draw(one).rectangle([30, 30, 970, 720], outline="black", width=5)
+    assert room_mask(one, {"at": [0.5, 0.5]}, others=[[0.5, 0.5]]) is not None
+
+
+def test_entry_sheet_takes_a_scans_rooms(tmp_path):
+    sys.path.insert(0, str(SCRIPTS))
+    from entry_sheet import calc_for
+    f = Path(__file__).parent / "fixtures" / "room-scan-9001-20261125-1410.json"
+    run("read_scan.py", f, "--json", tmp_path / "rooms.json")
+    room = json.loads((tmp_path / "rooms.json").read_text())[0]
+    assert room["ceiling_sf"] is None                     # the same as the floor
+    assert calc_for({"unit": "SF", "quantity": room["wall_sf"] + room["floor_sf"]}, room) == "WC"
+
+
+def test_claim_number_leaves_out_the_rest_of_its_line():
+    from estimator.ingest.xactimate_pdf import _header
+    from estimator.models import Estimate
+    for text, claim, loss in (("Claim Number: AB-123 Policy Number: P9 Type of Loss: Water Damage", "AB-123", "Water Damage"),
+                              ("Claim Number: Policy Number: Type of Loss: Fire", "", "Fire"),
+                              ("Claim Number: AB-123\nType of Estimate: Mold", "AB-123", "Mold"),
+                              ("Claim Number:\nType of Estimate:\nPrice List: X", "", "")):
+        est = Estimate(title="Sample")
+        _header(text, est)
+        assert (est.claim_number, est.loss_type) == (claim, loss), text
+
+
 def test_read_scan_shows_warnings_and_rooms_in_pieces(tmp_path):
     wall = [{"lengthFt": 10, "heightFt": 8}]
     room = lambda name, **k: {"name": name, "ceilingHeightFt": 8, "floorAreaSF": 100, "perimeterLF": 10, "walls": wall, **k}

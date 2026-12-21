@@ -165,8 +165,8 @@ def _shaded(sketch, room):
     try:
         from highlight_room import highlight
         b = io.BytesIO()
-        others = [v.get("at") for v in sketch["rooms"].values() if v is not spec]
-        highlight(sketch["image"], spec, scale=3, others=others).save(b, "PNG")
+        others = [(v or {}).get("at") for v in sketch["rooms"].values() if v is not spec]
+        highlight(sketch["image"], spec, scale=3, others=others, name=room).save(b, "PNG")
         b.seek(0)
         return b
     except Exception:

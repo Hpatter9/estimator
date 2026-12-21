@@ -277,7 +277,8 @@ def _header(text: str, est: Estimate) -> None:
     prop = re.search(r"^Property:\s*(.+)\n(.+)$", text, re.M)
     if prop:
         est.address = f"{prop[1].strip()}, {prop[2].strip()}"
-    est.claim_number = grab("Claim Number")
+    # Xactimate prints the policy number and type of loss on the claim number's line.
+    est.claim_number = re.split(r"\s*(?:Policy Number|Type of (?:Loss|Estimate)):", grab("Claim Number"))[0]
     # Older exports say "Type of Loss" (sometimes at the end of the claim number's line); Forefront's say "Type of Estimate".
     kind = re.search(r"Type of (?:Loss|Estimate):[ \t]*(\S.*)$", text, re.M)
     est.loss_type = kind[1].strip() if kind else ""

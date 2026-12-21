@@ -9,6 +9,8 @@ A room is described in estimate.json under sketches[].rooms[<room name>] by ONE 
 All numbers are fractions of the picture (0-1, from its top left), so they survive resizing.
 Pillow only.
 """
+import sys
+
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 TINT = (74, 144, 194)      # Forefront sky blue
@@ -53,7 +55,7 @@ def room_mask(img, spec, others=()):
     share = mask.histogram()[255] / (w * h)
     if mask.getpixel((0, 0)) or share > MAX_SHARE or share * w * h < 20:
         return None                                    # leaked outside, swallowed the floor, or found nothing
-    if share > BIG_SHARE and any(mask.getpixel(px(p)) for o in others for p in _pts(o)):
+    if share > BIG_SHARE and any(p not in seeds and mask.getpixel(px(p)) for o in others for p in _pts(o)):
         return None                                    # ran through an open side into the other rooms
     # lettering and door swings inside the room: close small gaps, then fill anything fully surrounded
     mask = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
@@ -64,21 +66,32 @@ def room_mask(img, spec, others=()):
     return ImageChops.lighter(mask, holes)
 
 
+def big_note(mask):
+    """What to check when the shading covers most of the plan ("" when it doesn't): from the picture alone, one big room
+    and a fill that ran through every open door look the same."""
+    share = mask.histogram()[255] / (mask.width * mask.height) if mask is not None else 0
+    return (f"the shading covers {share:.0%} of the plan. That's right when the plan shows only this room; otherwise it ran "
+            "into the other rooms: add a cut or use area.") if share > BIG_SHARE else ""
+
+
 def _walls_kept(img, size):
     """A smaller grey copy that keeps every thin wall: shrinking normally fades a 1-pixel line until the fill leaks."""
     k = int(img.width / size[0]) + 1
     return img.convert("L").filter(ImageFilter.MinFilter(k + 1 - k % 2)).resize(size, Image.NEAREST)
 
 
-def highlight(image, spec, tint=TINT, fade=True, scale=2, others=()):
+def highlight(image, spec, tint=TINT, fade=True, scale=2, others=(), name=""):
     """The picture with one room shaded and the rest faded back, enlarged up to `scale` times but never past WORK
-    pixels on its long side (a bigger picture is shrunk to that). Returns a PIL image."""
+    pixels on its long side (a bigger picture is shrunk to that). Says on stderr when the shading needs a look. Returns a
+    PIL image."""
     img = (Image.open(image) if isinstance(image, str) else image).convert("RGB")
     k = min(scale or 1, WORK / max(img.size))
     size = (max(1, round(img.width * k)), max(1, round(img.height * k)))
     plan = _walls_kept(img, size) if k < 1 else None
     img = img.resize(size, Image.LANCZOS)
     mask = room_mask(plan or img, spec or {}, others)
+    if note := big_note(mask):
+        print(f"! {name or 'This room'}: {note}", file=sys.stderr)
     out = Image.blend(img, Image.new("RGB", img.size, "white"), 0.45) if fade else img.copy()
     if mask is None:
         seeds = _pts((spec or {}).get("at"))
@@ -97,5 +110,5 @@ def highlight(image, spec, tint=TINT, fade=True, scale=2, others=()):
 
 
 if __name__ == "__main__":
-    import json, sys
+    import json
     highlight(sys.argv[1], json.loads(sys.argv[2])).save(sys.argv[3])

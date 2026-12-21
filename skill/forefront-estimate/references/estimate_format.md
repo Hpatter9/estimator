@@ -161,5 +161,6 @@ plan image to choose them:
 - `area`: the room's corners instead, when filling can't work (stairs, a kitchen crossed by cabinet lines).
 
 Check each one before rendering: `python scripts/highlight_room.py <image> '{"at": [0.8, 0.24]}' /tmp/check.png`
-and look at the result. If a fill leaks, the script marks a dot at the point instead; add a cut or use `area`.
+and look at the result. If a fill leaks, the script marks a dot at the point instead; add a cut or use `area`. When it says the shading covers most of the plan, that's
+only right for a plan of a single room.
 A room with no entry simply prints without the shaded plan.
