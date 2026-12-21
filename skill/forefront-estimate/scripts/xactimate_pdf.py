@@ -6,6 +6,7 @@ Pages, in order (matching a real Forefront Xactimate export):
         ("1st Floor") with every room: dimension block, then items grouped under italic sub-headings
         (Drywall, Paint, Baseboard, Snaplock Laminate, Carpet, Doors and Casing, Cleaning ...),
         "Totals: <room>", "Total: <level>", Labor Minimums Applied, "Line Item Totals: <ESTIMATE>"
+        any optional add-ons, "not included in the total"
         Grand Total Areas
         Recap by Room
         Recap by Category
@@ -16,6 +17,9 @@ render.py calls render_xactimate(job, company, path).
 """
 from __future__ import annotations
 
+import csv
+import os
+import re
 from collections import OrderedDict, defaultdict
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -70,17 +74,21 @@ def n2(v: float) -> str:
 # Sub-headings inside a room, in print order. First keyword hit wins (checked in RULES order).
 GROUP_ORDER = ["General", "Demolition", "Framing", "Insulation", "Drywall", "Electrical", "Light Fixtures", "Plumbing",
                "Tub and Surround", "Vanity", "Cabinets", "Appliances", "Paint", "Baseboard", "Snaplock Laminate",
-               "Vinyl Plank", "Hardwood", "Carpet", "Tile", "Doors and Casing", "Window Trim", "Shelving",
+               "Vinyl Plank", "Vinyl Flooring", "Hardwood", "Carpet", "Tile", "Doors and Casing", "Window Trim", "Shelving",
                "Mirrors", "Bath Accessories", "HVAC", "Contents", "Cleaning"]
 
 GROUP_RULES = [
+    ("Drywall", ["drywall patch", "small repair, ready for paint"]),    # before Paint
     ("Cleaning", ["final cleaning", "clean floor", "clean the", "clean and deodorize", "cleaning"]),
     ("Baseboard", ["baseboard", "quarter round", "base shoe", "cove base"]),
     ("Doors and Casing", ["door", "casing", "knob", "lockset", "bifold", "bypass", "jamb"]),
     ("Window Trim", ["window stool", "stool & apron", "window sill"]),
+    ("Vanity", ["vanity"]),
+    ("Cabinets", ["countertop", "plastic laminate"]),                   # before Snaplock Laminate
     ("Snaplock Laminate", ["laminate", "floor protection", "t- molding", "t-molding", "reducer", "clean and prep floor",
                            "underlayment - rubber", "underlayment - foam"]),
     ("Vinyl Plank", ["vinyl plank", "floor preparation for resilient", "vinyl - metal transition"]),
+    ("Vinyl Flooring", ["vinyl floor covering", "vinyl tile"]),
     ("Hardwood", ["wood flooring", "oak flooring", "sand, stain", "dustless floor"]),
     ("Carpet", ["carpet", "tackless", "scrape rubber"]),
     ("Tub and Surround", ["tub surround", "cement board", "waterproof membrane", "caulking - silicone",
@@ -92,33 +100,36 @@ GROUP_RULES = [
     ("Shelving", ["shelf", "shelving", "closet rod"]),
     ("Tile", ["tile", "grout"]),
     ("Plumbing", ["toilet", "angle stop", "supply line", "p-trap", "faucet", "sink", "disposer", "plumbing"]),
-    ("Appliances", ["refrigerator", "dishwasher", "range", "washer", "dryer", "microwave"]),
+    ("Appliances", ["refrigerator", "dishwasher", "range", "washer", "washing machine - ", "dryer", "microwave"]),
     ("HVAC", ["heat/ac", "register", "furnace", "ductwork", "diffuser", "cold air return", "hvac"]),
     ("Light Fixtures", ["light fixture"]),
     ("Electrical", ["outlet", "switch", "smoke detector", "electrician", "wiring", "ventilation fan", "exhaust fan",
                     "gfi", "electrical"]),
     ("Insulation", ["insulation"]),
     ("Paint", ["paint", "seal/prime", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
-               "mask and cover", "stain blocker", "primer"]),
+               "mask and cover", "mask more than the", "mask the surface", "mask part of the", "stain blocker", "primer"]),
     ("Drywall", ["drywall", "texture", "water rock", "tape joint", "mask per square foot", "mask wall",
                  "skim coat", "corner bead"]),
-    ("Framing", ["stud", "framing", "sheathing", "furring", "lumber"]),
+    ("Framing", ["stud", "framing", "framer", "sheathing", "furring", "lumber"]),
     ("Contents", ["contents", "content manipulation"]),
     ("Demolition", ["tear out", "remove "]),
     ("General", ["haul debris", "supervision", "dumpster", "permit", "dust containment", "labor minimum",
                  "equipment", "protection"]),
 ]
 
-# Xactimate category for "Recap by Category".
+# Xactimate category for "Recap by Category", when the item isn't on the price list (category_of looks there first).
 CATEGORY_RULES = [
+    ("DRYWALL", ["drywall patch", "small repair, ready for paint"]),    # before PAINTING
+    ("CABINETRY", ["countertop", "plastic laminate"]),                  # before LAMINATE
+    ("DOORS", ["exterior door", "overhead door", "overhead (garage)", "garage door", "steel door"]),
     ("CLEANING", ["final cleaning", "clean floor", "clean the", "clean and"]),
     ("FLOOR COVERING - CARPET", ["carpet", "tackless", "scrape rubber"]),
     ("FLOOR COVERING - LAMINATE - SIMULATED WOOD", ["laminate", "floor protection", "t- molding", "t-molding", "underlayment - rubber",
                                                    "clean and prep floor", "reducer"]),
-    ("FLOOR COVERING - VINYL", ["vinyl plank", "resilient", "vinyl - metal"]),
+    ("FLOOR COVERING - VINYL", ["vinyl plank", "resilient", "vinyl - metal", "vinyl floor covering", "vinyl tile", "cove base"]),
     ("FLOOR COVERING - WOOD", ["wood flooring", "oak flooring", "sand, stain"]),
     ("FLOOR COVERING - CERAMIC TILE", ["tile floor", "clean floor - tile"]),
-    ("TILE", ["tub surround", "ceramic/porcelain tile", "cement board", "waterproof membrane", "tile"]),
+    ("TILE", ["tub surround", "ceramic/porcelain tile", "cement board", "waterproof membrane", "tile", "grout"]),
     ("MIRRORS & SHOWER DOORS", ["mirror"]),
     ("TOILET & BATH ACCESSORIES", ["towel", "toilet paper", "grab bar"]),
     ("CABINETRY", ["cabinet", "vanity", "countertop", "toe kick"]),
@@ -127,16 +138,16 @@ CATEGORY_RULES = [
     ("INTERIOR DOORS", ["door unit", "bifold door set", "bypass", "slab only - detach", "interior door"]),
     ("FINISH HARDWARE", ["door knob", "lockset", "hinge"]),
     ("PAINTING", ["paint", "seal/prime", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
-                  "mask and cover", "stain blocker"]),
+                  "mask and cover", "mask more than the", "mask the surface", "mask part of the", "stain blocker"]),
     ("DRYWALL", ["drywall", "texture", "water rock", "tape joint", "mask per square foot", "mask wall"]),
     ("INSULATION", ["insulation"]),
     ("PLUMBING", ["toilet", "angle stop", "supply line", "p-trap", "faucet", "sink", "disposer"]),
     ("HEAT, VENT & AIR CONDITIONING", ["heat/ac", "register", "furnace", "ductwork", "diffuser"]),
     ("LIGHT FIXTURES", ["light fixture"]),
     ("ELECTRICAL", ["outlet", "switch", "smoke detector", "electrician", "wiring", "ventilation fan", "gfi"]),
-    ("APPLIANCES", ["refrigerator", "dishwasher", "range", "washer", "dryer"]),
+    ("APPLIANCES", ["refrigerator", "dishwasher", "range", "washer", "washing machine - ", "dryer"]),
     ("CONTENT MANIPULATION", ["contents", "content manipulation"]),
-    ("FRAMING & ROUGH CARPENTRY", ["stud", "framing", "sheathing", "furring"]),
+    ("FRAMING & ROUGH CARPENTRY", ["stud", "framing", "framer", "sheathing", "furring", "lumber"]),
     ("PERMITS AND FEES", ["permit"]),
     ("GENERAL DEMOLITION", ["haul debris", "tear out", "remove ", "dumpster"]),
     ("LABOR ONLY", ["supervision", "per hour", "labor minimum"]),
@@ -155,8 +166,47 @@ def group_of(i) -> str:
     return i.get("group") or classify(i["description"], GROUP_RULES, "General")
 
 
+# The price list's own category -> what the recap calls it. More than one name: the keyword rules may pick the narrower
+# one ("Snaplock Laminate" is under Wood on the list), else it's the first.
+LIST_CATEGORIES = {
+    "Appliances": ["APPLIANCES"], "Cabinets": ["CABINETRY"], "Carpet": ["FLOOR COVERING - CARPET"],
+    "Ceramic Tile": ["FLOOR COVERING - CERAMIC TILE", "TILE"], "Cleaning": ["CLEANING"], "Concrete": ["CONCRETE & ASPHALT"],
+    "Contents": ["CONTENT MANIPULATION"], "Demo": ["GENERAL DEMOLITION"], "Doors": ["INTERIOR DOORS", "DOORS"], "Drywall": ["DRYWALL"],
+    "Electrical": ["ELECTRICAL", "LIGHT FIXTURES"], "Finish Carpentry": ["FINISH CARPENTRY / TRIMWORK"],
+    "Finish Carpentry/Trim": ["FINISH CARPENTRY / TRIMWORK"],
+    "Finish Hardware": ["FINISH HARDWARE", "TOILET & BATH ACCESSORIES", "MIRRORS & SHOWER DOORS"],
+    "Floor Tile": ["FLOOR COVERING - CERAMIC TILE", "TILE"], "Framing": ["FRAMING & ROUGH CARPENTRY"],
+    "HVAC": ["HEAT, VENT & AIR CONDITIONING"], "Painting": ["PAINTING"], "Plumbing": ["PLUMBING"],
+    "Resilient": ["FLOOR COVERING - VINYL"], "Stone": ["FLOOR COVERING - STONE", "TILE"],
+    "Tile": ["TILE", "FLOOR COVERING - CERAMIC TILE"],
+    "Vinyl": ["FLOOR COVERING - VINYL", "FLOOR COVERING - LAMINATE - SIMULATED WOOD"],
+    "Wood": ["FLOOR COVERING - WOOD", "FLOOR COVERING - LAMINATE - SIMULATED WOOD"],
+}
+PAINT = re.compile(r"^(paint |stain & finish |seal & paint |seal \(\d coats?\) & paint )")     # paint on trim is painting
+ACTION = re.compile(r"^(r&r|remove|install|detach & reset) ")
+_listed = None
+
+
+def listed_category(desc: str) -> list[str]:
+    """The category names the current price list allows for this item; [] when the item (or the list) isn't here."""
+    global _listed
+    if _listed is None:
+        _listed = {}
+        f = Path(os.environ.get("FOREFRONT_PRICE_DIR") or HERE.parent / "references") / "xactimate_prices.csv"
+        if f.exists():
+            with open(f, newline="", encoding="utf-8") as fh:
+                for r in csv.DictReader(fh):
+                    _listed.setdefault(r["description"].lower(), r.get("category") or "")
+    d = " ".join(desc.split()).lower()
+    return LIST_CATEGORIES.get(_listed.get(d) or _listed.get(ACTION.sub("", d)) or "", [])
+
+
 def category_of(i) -> str:
-    return i.get("category") or classify(i["description"], CATEGORY_RULES, "GENERAL DEMOLITION")
+    if i.get("category"):
+        return i["category"]
+    guess = "PAINTING" if PAINT.match(i["description"].lower()) else classify(i["description"], CATEGORY_RULES, "GENERAL DEMOLITION")
+    names = listed_category(i["description"])
+    return guess if not names or guess in names else names[0]
 
 
 def removal(desc: str) -> bool:
@@ -291,10 +341,12 @@ def render_xactimate(job, company: dict, path: Path):
     rooms = {r["name"].lower(): r for r in d.get("rooms", []) if r.get("name")}
     source = x.get("source_area", "Source - DocuSketchConverter")
 
-    # ---- numbers
-    line_total = sum(job.ext(i) for _, i in job.items())
-    op_total = sum(job.op(i) for _, i in job.items())
-    tax_total = sum(float(i.get("tax", 0) or 0) for _, i in job.items())
+    # ---- numbers: the base scope (every unit, on a bid split by unit). Optional add-ons are listed after the total.
+    counted = [s for s in job.sections if job.units or not s.get("option")]
+    items = [i for s in counted for i in s.get("items", [])]
+    line_total = sum(job.ext(i) for i in items)
+    op_total = sum(job.op(i) for i in items)
+    tax_total = sum(job.tax(i) for i in items)
     overhead = round(op_total * oh_pct / (oh_pct + pr_pct), 2) if oh_pct + pr_pct else 0.0
     profit = round(op_total - overhead, 2)
     grand = round(line_total + op_total + tax_total, 2)
@@ -345,10 +397,9 @@ def render_xactimate(job, company: dict, path: Path):
     n = 0
     recap_room = OrderedDict()          # (area, room) -> line total (no O&P)
     recap_cat = defaultdict(float)
-    estimated = False
 
-    def room_table(sec):
-        nonlocal n, estimated
+    def room_table(sec, count=True):
+        nonlocal n
         items = sec.get("items", [])
         by_group = OrderedDict((g, []) for g in GROUP_ORDER)
         for i in items:
@@ -363,30 +414,29 @@ def render_xactimate(job, company: dict, path: Path):
             for i in its:
                 n += 1
                 q, up = float(i.get("quantity", 0)), float(i.get("unit_price", 0))
-                ext, iop, itax = job.ext(i), job.op(i), float(i.get("tax", 0) or 0)
+                ext, iop, itax = job.ext(i), job.op(i), job.tax(i)
                 total = round(ext + iop + itax, 2)
                 tax, op, tot = tax + itax, op + iop, tot + total
-                recap_cat[category_of(i)] += ext
-                star = " *" if i.get("price_source") == "estimated" else ""
-                estimated |= bool(star)
+                if count:
+                    recap_cat[category_of(i)] += ext
                 rem, rep = (up, 0.0) if removal(i["description"]) else (0.0, up)
-                rows.append([Paragraph(f"{n}.&nbsp; {esc(i['description'])}{star}", CELL),
+                rows.append([Paragraph(f"{n}.&nbsp; {esc(i['description'])}", CELL),
                              f"{q:,.2f} {i.get('unit', '')}", n2(rem), n2(rep), n2(itax), n2(iop), n2(total)])
                 if i.get("note"):
                     rows.append([Paragraph(esc(i["note"]), NOTE), "", "", "", "", "", ""])
                     styles.append(("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)))
         return rows, styles, tax, op, tot
 
-    gc = [s for s in job.sections if "general conditions" in s["name"].lower()]
-    room_secs = [s for s in job.sections if s not in gc]
+    gc = [s for s in counted if "general conditions" in s["name"].lower()]
+    room_secs = [s for s in counted if s not in gc]
     default_area = d.get("level") or x.get("default_level", "1st Floor")
     areas = OrderedDict()
     for s in room_secs:
         areas.setdefault(s.get("area") or default_area, []).append(s)
 
-    def emit_section(sec, area_key):
-        rows, styles, tax, op, tot = room_table(sec)
-        title = sec["name"] + (f" (Optional: {sec['option']})" if sec.get("option") else "")
+    def emit_section(sec, area_key, count=True):
+        rows, styles, tax, op, tot = room_table(sec, count)
+        title = sec["name"] + (f" ({sec['option']})" if sec.get("option") and count else "")
         r = rooms.get(sec["name"].lower())
         height = f"Height: {r['height_ft']:g}'" if r and r.get("height_ft") else ""
         head = [CondPageBreak(2.2 * inch), section_title(title, height)]
@@ -397,6 +447,8 @@ def render_xactimate(job, company: dict, path: Path):
         story.append(items_table(rows, styles))
         story.extend(total_line(f"Totals:  {sec['name']}", tax, op, tot))
         story.append(Spacer(1, 22))
+        if not count:
+            return tax, op, tot
         recap_room[(area_key, sec["name"])] = recap_room.get((area_key, sec["name"]), 0.0) + \
             sum(job.ext(i) for i in sec.get("items", []))
         return tax, op, tot
@@ -417,12 +469,24 @@ def render_xactimate(job, company: dict, path: Path):
     story.extend(total_line(f"Total:  {source}", src_tax, src_op, src_tot, double=False))
     story += [Spacer(1, 8)]
     story.extend(total_line(f"Line Item Totals:  {est}", tax_total, op_total, grand, double=True))
-    if estimated:
-        story.append(Paragraph("* Not in Forefront's price history; price estimated - verify before sending.",
-                               St("fl", fontName=FI, fontSize=8.5, spaceBefore=6)))
+    for option in ([] if job.units else job.options):
+        story += [Spacer(1, 26), CondPageBreak(2.8 * inch),
+                  Paragraph(f"<b>Optional: {esc(option)}</b>", CENTER_B),
+                  Paragraph("Priced separately. Not included in the total estimate.", St("no", alignment=TA_CENTER)), Spacer(1, 14)]
+        o_tax = o_op = o_tot = 0.0
+        rooms_in = 0
+        for s in job.sections:
+            if s.get("option") == option and s.get("items"):
+                t3 = emit_section(s, None, count=False)
+                o_tax, o_op, o_tot = o_tax + t3[0], o_op + t3[1], o_tot + t3[2]
+                rooms_in += 1
+        if rooms_in > 1:
+            story.extend(total_line(f"Total, optional (not included):  {option}", o_tax, o_op, o_tot, double=False))
 
     # ---- Grand Total Areas
-    rs = list(rooms.values())
+    names = {s["name"].lower() for s in counted}
+    add_ons = {s["name"].lower() for s in job.sections} - names
+    rs = [r for k, r in rooms.items() if k not in add_ons]
     sm = lambda k, alt=None: sum(float(r.get(k) or (r.get(alt) if alt else 0) or 0) for r in rs)
     walls, floor = sm("wall_sf"), sm("floor_sf")
     ceil = sum(float(r.get("ceiling_sf") or r.get("floor_sf") or 0) for r in rs)

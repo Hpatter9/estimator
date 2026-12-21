@@ -18,6 +18,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, KeepTogether, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 from xml.sax.saxutils import escape
@@ -108,6 +109,15 @@ def plain(t, extra=()):
     return t
 
 
+def fit(text, font, size, width):
+    """The text, cut short with "..." when it's wider than the space."""
+    if stringWidth(text, font, size) <= width:
+        return text
+    while text and stringWidth(text + "...", font, size) > width:
+        text = text[:-1]
+    return text.rstrip(" ·") + "..."
+
+
 def make_doc(path, company, sub):
     band = 0.95 * inch
     logo = ASSETS / "logo.png"
@@ -116,8 +126,9 @@ def make_doc(path, company, sub):
         c.saveState()
         c.setFont("Helvetica", 7.2)
         c.setFillColor(colors.HexColor("#9aa5b1"))
-        c.drawString(M, 0.4 * inch, f"{TITLE} · {sub}")
-        c.drawRightString(PAGE_W - M, 0.4 * inch, f"{company.get('name', '')} | Page {doc.page}")
+        right = f"{company.get('name', '')} | Page {doc.page}"
+        c.drawString(M, 0.4 * inch, fit(f"{TITLE} · {sub}", "Helvetica", 7.2, W - stringWidth(right, "Helvetica", 7.2) - 14))
+        c.drawRightString(PAGE_W - M, 0.4 * inch, right)
         c.restoreState()
 
     def first(c, doc):
@@ -129,10 +140,10 @@ def make_doc(path, company, sub):
         c.drawString(M, PAGE_H - 0.5 * inch, TITLE)
         c.setFillColor(colors.HexColor("#d5dde6"))
         c.setFont("Helvetica", 8.5)
-        c.drawString(M, PAGE_H - 0.72 * inch, sub)
+        h = 0.38 * inch
+        w = h * 800 / 123
+        c.drawString(M, PAGE_H - 0.72 * inch, fit(sub, "Helvetica", 8.5, W - w - 14))
         if logo.exists():
-            h = 0.38 * inch
-            w = h * 800 / 123
             c.drawImage(str(logo), PAGE_W - M - w, PAGE_H - 0.66 * inch, w, h, mask="auto")
         c.restoreState()
         footer(c, doc)
@@ -220,7 +231,7 @@ def render_itemized(job, company, path):
     items = [i for s in counted for i in s["items"]]
     work = round(sum(job.ext(i) for i in items), 2)
     op = round(sum(job.op(i) for i in items), 2)
-    tax = round(sum(float(i.get("tax", 0) or 0) for i in items) + work * job.tax_pct / 100, 2)
+    tax = round(sum(job.tax(i) for i in items), 2)
     overhead = round(op * oh / (oh + pr), 2) if oh + pr else 0.0
     grand = round(work + op + tax, 2)
     has_tax = tax > 0
@@ -373,15 +384,13 @@ def render_itemized(job, company, path):
     for t, its in by.items():
         rows.append([Paragraph(esc(t), P), Paragraph(money(round(sum(job.ext(i) for i in its), 2)), NUM), Paragraph(money(round(sum(job.op(i) for i in its), 2)), NUM),
                      Paragraph(money(round(sum(job.line_total(i) for i in its), 2)), NUMB)])
-    if job.tax_pct and work:
-        rows.append([Paragraph(f"Sales tax ({job.tax_pct:g}%)", P), "", "", Paragraph(money(round(work * job.tax_pct / 100, 2)), NUMB)])
     rows.append([Paragraph("Total Estimate", PB), Paragraph(money(work), NUMB), Paragraph(money(op), NUMB), Paragraph(money(grand), NUMB)])
     tt = plain(Table(rows, colWidths=[W - 3.3 * inch, 1.1 * inch, 1.1 * inch, 1.1 * inch]),
                [("LINEBELOW", (0, 0), (-1, 0), 0.8, INK), ("LINEBELOW", (0, 1), (-1, -2), 0.5, HAIR), ("LINEABOVE", (0, -1), (-1, -1), 1, INK)])
     head = Table([[Paragraph("Totals by trade", ROOM)]], colWidths=[W])
     head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 2, NAVY), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 5)]))
     note = (f"Prices include labor and materials. Overhead ({oh:g}%) and profit ({pr:g}%) are shown on each line"
-            + (", and sales tax is included in each line's total where it applies" if has_tax else "")
+            + (f", and sales tax ({money(tax)} in all) is included in each line's total where it applies" if has_tax else "")
             + ". Room sizes are from the on-site measurements shown on the floor plans.")
     story.append(KeepTogether([head, tt, Spacer(1, 8), Paragraph(note, FOOT)]))
 

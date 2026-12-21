@@ -32,6 +32,7 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, Image, KeepTogether, PageBreak, PageTemplate,
                                 Paragraph, Spacer, Table, TableStyle)
 
@@ -91,8 +92,56 @@ def payments(total: float, pcts: list[float]) -> list[float]:
 
 # ---------------------------------------------------------------- data
 
+def _key(s) -> str:
+    return " ".join(str(s or "").split()).lower()
+
+
+def apply_choice(data: dict) -> dict:
+    """The job as the customer picked it. "accepted_options" (names): those options become part of the base and the
+    others drop out; [] is the base only. "owner_doing" (owner_can_do labels): those lines come off."""
+    accepted, doing = data.get("accepted_options"), data.get("owner_doing")
+    if accepted is None and doing is None:
+        return data
+    d = dict(data)
+    options = {_key(s["option"]): s["option"] for s in data.get("sections", []) if s.get("option")}
+    if accepted is not None:
+        if data.get("units"):
+            raise SystemExit("accepted_options is for optional add-ons; this job is one bid split by unit.")
+        take = {_key(o) for o in accepted}
+        missing = [o for o in accepted if _key(o) not in options]
+        if missing:
+            raise SystemExit(f"accepted_options: no option named {', '.join(map(repr, missing))}. "
+                             f"The options are: {', '.join(options.values()) or 'none'}.")
+        kept = lambda x: not x.get("option") or _key(x["option"]) in take
+        d["sections"] = [{**s, "option": ""} for s in data.get("sections", []) if kept(s)]
+        trades = {}
+        for t in filter(kept, data.get("trades", [])):
+            was = trades.get(t["trade"])
+            if was:
+                was["bullets"] = list(dict.fromkeys([*(was.get("bullets") or []), *(t.get("bullets") or [])]))
+                was["note"] = " ".join(dict.fromkeys(n for n in (was.get("note"), t.get("note")) if n))
+            else:
+                trades[t["trade"]] = {**t, "option": ""}
+        d["trades"] = list(trades.values())
+        d["scopes"], d["intro"] = [], ""        # both only explain how the options are laid out
+    if doing is not None:
+        off = {_key(o) for o in doing}
+        labels = {_key(i.get("owner_can_do")): i["owner_can_do"] for s in d.get("sections", []) for i in s.get("items", [])
+                  if i.get("owner_can_do")}
+        missing = [o for o in doing if _key(o) not in labels]
+        if missing:
+            raise SystemExit(f"owner_doing: no owner_can_do label named {', '.join(map(repr, missing))}. "
+                             f"The labels are: {', '.join(labels.values()) or 'none'}.")
+        d["sections"] = [s for s in ({**s, "items": [i for i in s.get("items", []) if _key(i.get("owner_can_do")) not in off]}
+                                     for s in d.get("sections", [])) if s["items"]]
+    return d
+
+
 class Job:
     def __init__(self, data: dict, company: dict):
+        self.raw = data
+        self.chosen = data.get("accepted_options") is not None or data.get("owner_doing") is not None
+        data = apply_choice(data)
         self.d = data
         self.c = company
         self.op_pct = float(data.get("overhead_pct", company.get("overhead_pct", 10))) + \
@@ -107,6 +156,23 @@ class Job:
         self.units = bool(data.get("units")) and bool(self.options)
         when = data.get("date")
         self.date = date.fromisoformat(when) if when else date.today()
+        self.quoted = self._quoted() if self.chosen and not self.units else None
+
+    def _quoted(self) -> float:
+        """What the Estimate showed for the package picked: the base, the accepted options, less the lines the owner does."""
+        before = Job({**self.raw, "accepted_options": None, "owner_doing": None}, self.c)
+        take = {"", *(_key(o) for o in self.raw.get("accepted_options") or [])}
+        doing = {_key(o) for o in self.raw.get("owner_doing") or []}
+        return r2(sum(s["total"] for s in before.scopes() if _key(s["option"]) in take)
+                  - sum(v for k, v in before.owner_credits(take).items() if _key(k) in doing))
+
+    def owner_credits(self, options=("",)) -> dict:
+        """{owner_can_do label: what the customer saves by doing it}, O&P and markup included."""
+        out = defaultdict(float)
+        for s, i in self.items():
+            if i.get("owner_can_do") and _key(s.get("option")) in options:
+                out[i["owner_can_do"]] += self.line_total(i) * (1 + self.markup / 100)
+        return {k: r2(v) for k, v in out.items()}
 
     # per-line money, like Xactimate
     @staticmethod
@@ -116,8 +182,12 @@ class Job:
     def op(self, i) -> float:
         return r2(self.ext(i) * self.op_pct / 100)
 
+    def tax(self, i) -> float:
+        """Sales tax on the line: its own "tax" when it has one, else the job's tax_pct. Every document uses this."""
+        return r2(float(i.get("tax", 0) or 0) or self.ext(i) * self.tax_pct / 100)
+
     def line_total(self, i) -> float:
-        return r2(self.ext(i) + float(i.get("tax", 0) or 0) + self.op(i))
+        return r2(self.ext(i) + self.tax(i) + self.op(i))
 
     def items(self, option=None):
         for s in self.sections:
@@ -126,8 +196,7 @@ class Job:
                     yield s, i
 
     def xact_total(self, option="") -> float:
-        items = [i for _, i in self.items(option)]
-        return r2(sum(self.line_total(i) for i in items) + sum(self.ext(i) for i in items) * self.tax_pct / 100)
+        return r2(sum(self.line_total(i) for _, i in self.items(option)))
 
     def scopes(self) -> list[dict]:
         texts = {(t.get("option", ""), t["trade"]): t for t in self.d.get("trades", [])}
@@ -146,6 +215,10 @@ class Job:
                 t = texts.get((option, trade), {})
                 bullets = t.get("bullets") or list(dict.fromkeys(i["description"] for i in items))
                 trades.append({"name": trade, "total": total, "bullets": bullets, "note": t.get("note", "")})
+            if self.quoted is not None and not option and trades:
+                # rounding each trade again can move the sum a cent; the customer signs the number he was quoted
+                biggest = max(trades, key=lambda t: t["total"])
+                biggest["total"] = r2(biggest["total"] + self.quoted - sum(t["total"] for t in trades))
             st = scope_text.get(option, {})
             areas = st.get("areas") or ", ".join(dict.fromkeys(
                 s["name"] for s in self.sections if s.get("option", "") == option
@@ -170,6 +243,11 @@ class Bar(Flowable):
     def __init__(self, left: str, right: str = "", width=WIDTH, radius=3):
         super().__init__()
         self.left, self.right, self.width, self.height, self.radius = left, right, width, 18, radius
+        room = width - 16 - (stringWidth(right, "Helvetica-Bold", 8.5) + 12 if right else 0)
+        self.p = None
+        if stringWidth(left, "Helvetica-Bold", 8.5) > room:      # a long name wraps instead of running into the amount
+            self.p = Paragraph(esc(left), S("bar", fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=colors.white))
+            self.height = self.p.wrap(room, 1000)[1] + 8
 
     def draw(self):
         c = self.canv
@@ -177,9 +255,12 @@ class Bar(Flowable):
         c.roundRect(0, 0, self.width, self.height, self.radius, stroke=0, fill=1)
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 8.5)
-        c.drawString(8, 5.5, self.left)
+        if self.p:
+            self.p.drawOn(c, 8, 4)
+        else:
+            c.drawString(8, 5.5, self.left)
         if self.right:
-            c.drawRightString(self.width - 8, 5.5, self.right)
+            c.drawRightString(self.width - 8, self.height / 2 - 3.5, self.right)
 
 
 class Bullet(Flowable):
@@ -330,7 +411,7 @@ def exclusions(company: dict, word: str, agreement: bool) -> list:
     out = [Paragraph("What This Does Not Include", H2)]
     for e in company.get("exclusions", []):
         out += [Bullet(f"<b>{esc(e['lead'])}</b> {esc(e['text'].replace('{doc}', word))}", bar=agreement), Spacer(1, 2)]
-    return out
+    return [KeepTogether(out[:4]), *out[4:]] if agreement else out
 
 
 # ---------------------------------------------------------------- Reconstruction Estimate
@@ -345,6 +426,27 @@ def _grid(rows, widths, extra=(), header=True):
         st += [("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 7.5), ("TEXTCOLOR", (0, 0), (-1, 0), MUTED)]
     t.setStyle(TableStyle(st + list(extra)))
     return t
+
+
+def _name(text: str, width: float):
+    """A trade name for a _grid cell: as is when it fits, wrapped when it would run into the amounts."""
+    if stringWidth(text, "Helvetica", 8.5) <= width - 14:
+        return text
+    return Paragraph(esc(text), S("nm", fontSize=8.5, leading=10.2))
+
+
+def job_boxes(job) -> list:
+    """What the owner supplies (and does, once he has said so) and the timeline, side by side."""
+    d, boxes = job.d, []
+    if d.get("owner_supplied"):
+        boxes.append(("You supply", d["owner_supplied"]))
+    if d.get("owner_doing"):
+        boxes.append(("You are doing", d["owner_doing"]))
+    tl = d.get("timeline") or {}
+    lines = [x for x in (tl.get("lead") and f"Start: {tl['lead']}", tl.get("duration") and f"On site: {tl['duration']}") if x]
+    if lines:
+        boxes.append(("Timeline", lines))
+    return [Spacer(1, 10), _side_by_side(boxes)] if boxes else []
 
 
 def _box(flows, width=WIDTH, pad=8):
@@ -423,7 +525,7 @@ def render_estimate(job: Job, company: dict, path: Path):
 
     # what's in each package
     if opts:
-        story.append(Paragraph("What's in each package", H2))
+        story += [CondPageBreak(1.2 * inch), Paragraph("What's in each package", H2)]
         areas = d.get("areas") or [{"name": s["areas"] or s["title"], "option": s["option"]} for s in scopes]
         fc = 2.3 * inch
         yes = S("mk", fontSize=8.5, alignment=1)
@@ -435,74 +537,67 @@ def render_estimate(job: Job, company: dict, path: Path):
                           else "<font color='#c9d2dc'>&mdash;</font>", yes) for _, ss in packs])
         story.append(_grid(rows, [fc] + [(WIDTH - fc) / len(packs)] * len(packs)))
 
-        story.append(Paragraph("Price by trade", H2))
+        story += [CondPageBreak(1.2 * inch), Paragraph("Price by trade", H2)]
         trades = sorted({t["name"] for s in scopes for t in s["trades"]}, key=trade_key)
         cols = [("Base", base)] + [(o["option"], o) for o in opts]
         tw = min(1.3 * inch, (WIDTH - 2.2 * inch) / len(cols))
         rows = [[Paragraph("<b>TRADE</b>", S("th", fontSize=7, textColor=MUTED))] +
                 [Paragraph(f"<b>{esc(n.upper())}</b>", S("th2", fontSize=7, textColor=MUTED, alignment=TA_RIGHT)) for n, _ in cols]]
         for tr in trades:
-            rows.append([tr] + [next((money(t["total"]) for t in s["trades"] if t["name"] == tr), "") for _, s in cols])
+            rows.append([_name(tr, WIDTH - tw * len(cols))] + [next((money(t["total"]) for t in s["trades"] if t["name"] == tr), "") for _, s in cols])
         rows.append(["Total"] + [money(s["total"]) for _, s in cols])
         story.append(_grid(rows, [WIDTH - tw * len(cols)] + [tw] * len(cols),
                            [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)]))
 
     if units:  # one bid split by unit: show each unit's share by trade
-        story.append(Paragraph("Price by unit", H2))
+        story += [CondPageBreak(1.2 * inch), Paragraph("Price by unit", H2)]
         rows = [[Paragraph("<b>UNIT</b>", S("uh", fontSize=7, textColor=MUTED)), Paragraph("<b>PRICE</b>", S("uh2", fontSize=7, textColor=MUTED, alignment=TA_RIGHT))]]
         rows += [[s["title"], money(s["total"])] for s in scopes] + [["Total Job Price", money(r2(sum(s["total"] for s in scopes)))]]
         story.append(_grid(rows, [WIDTH - 1.4 * inch, 1.4 * inch],
                            [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)]))
 
     # do-it-yourself credits: items flagged "owner_can_do": "<label>"
-    diy = defaultdict(float)
-    for _, i in job.items(""):
-        if i.get("owner_can_do"):
-            diy[i["owner_can_do"]] += job.line_total(i) * (1 + job.markup / 100)
+    diy = {} if d.get("owner_doing") is not None else job.owner_credits()
     if diy:
-        rows = [["IF YOU HANDLE IT YOURSELF", "YOU SAVE"]] + [[k, money(r2(v))] for k, v in diy.items()]
-        rows.append(["If you handle all of them", money(r2(sum(r2(v) for v in diy.values())))])
+        rows = [["IF YOU HANDLE IT YOURSELF", "YOU SAVE"]] + [[_name(k, WIDTH - 1.4 * inch), money(v)] for k, v in diy.items()]
+        rows.append(["If you handle all of them", money(r2(sum(diy.values())))])
         story.append(KeepTogether([
             Paragraph("Items you can handle yourself", H2),
             Paragraph("These are in the prices above. Any you would rather do yourself, detach before we start and "
-                      "reset when we finish, and we take them off the estimate.", BODY_S), Spacer(1, 4),
+                      "reset when we finish. Tell us before you sign the agreement and we take them off the price.", BODY_S), Spacer(1, 4),
             _grid(rows, [WIDTH - 1.4 * inch, 1.4 * inch],
                   [("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9), ("LINEABOVE", (0, -1), (-1, -1), 1, NAVY)])]))
 
-    boxes = []
-    if d.get("owner_supplied"):
-        boxes.append(("You supply", d["owner_supplied"]))
-    tl = d.get("timeline") or {}
-    if tl:
-        boxes.append(("Timeline", [x for x in (tl.get("lead") and f"Start: {tl['lead']}",
-                                               tl.get("duration") and f"On site: {tl['duration']}") if x]))
-    if boxes:
-        story += [Spacer(1, 10), _side_by_side(boxes)]
+    story += job_boxes(job)
 
     # the work, by trade
     for s in scopes:
         story.append(CondPageBreak(2 * inch))
-        story.append(Paragraph(f"The work \u2014 {s['title']}" if units else
+        head = []
+        head.append(Paragraph(f"The work \u2014 {s['title']}" if units else
                                ("The work \u2014 " + (f"Option: {s['option']}" if s["option"] else "Base scope"))
                                if opts else "The work", H2))
         if s["option"] and s["areas"] and not units:
-            story.append(Paragraph(esc(s["areas"].rstrip(".")) + ". " + esc(s["description"] or
+            head.append(Paragraph(esc(s["areas"].rstrip(".")) + ". " + esc(s["description"] or
                          "Optional add-on, priced separately and only included if you choose it."), NOTE))
-        for t in s["trades"]:
-            block = [Paragraph(f"<b>{esc(t['name'])}</b> <font color='#7b8794'>&middot; {money(t['total'])}</font>",
+        for n, t in enumerate(s["trades"]):
+            block = [] if n else head       # the heading stays with the first trade
+            block += [Paragraph(f"<b>{esc(t['name'])}</b> <font color='#7b8794'>&middot; {money(t['total'])}</font>",
                                S("tn", fontSize=9.5, leading=12, spaceBefore=6))]
             block += [Bullet(esc(b)) for b in t["bullets"]]
             if t["note"]:
                 block += [Spacer(1, 2), Paragraph(esc(t["note"]), NOTE)]
             story.append(KeepTogether(block + [Spacer(1, 3)]))
-    story += exclusions(company, "estimate", agreement=False)
     # The total in words Keystone reads back from the sent PDF (Homebase's proposal amount).
     total_line = (f"Total Job Price: {money(r2(sum(x['total'] for x in scopes)))}. " if units else
                   f"Total Job Price (Base Scope): {money(base['total'])}. " if opts else
                   f"Total Job Price: {money(base['total'])}. ")
-    story += [Spacer(1, 6), Paragraph(total_line + "Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
+    # Kept in one piece, so the heading, or the total and license lines, never sit on a page by themselves.
+    story.append(KeepTogether([
+        *exclusions(company, "estimate", agreement=False),
+        Spacer(1, 6), Paragraph(total_line + "Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
                                       + ".", SMALL),
-              Paragraph(esc(company.get("license_line", "")), SMALL)]
+        Paragraph(esc(company.get("license_line", "")), SMALL)]))
     make_doc(path, "Reconstruction Estimate", company).build(story)
     return scopes
 
@@ -568,6 +663,7 @@ def render_agreement(job: Job, company: dict, path: Path):
         story += [callout(esc(d["intro"])), Spacer(1, 6)]
     for scope in scopes:
         story += scope_flowables(scope, has_options, agreement=True)
+    story += job_boxes(job)
 
     sels = d.get("selections") or []
     if sels:
@@ -610,12 +706,35 @@ def render_agreement(job: Job, company: dict, path: Path):
 
 from xactimate_pdf import render_xactimate  # noqa: E402
 from itemized_pdf import render_itemized  # noqa: E402
+from file_names import file_stem  # noqa: E402
 
 
 # ---------------------------------------------------------------- main
 
-def safe(name: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in " -_.,&" else "_" for ch in name).strip() or "Estimate"
+def wording_problems(data: dict) -> list[str]:
+    """Customer wording that would be dropped, or that is missing so the raw item wording prints."""
+    have = {}
+    for sec in data.get("sections", []):
+        for i in sec.get("items", []):
+            have.setdefault((sec.get("option") or "", i.get("trade") or "Demolition & General Conditions"), []).append(i)
+    where = lambda o: f" (option {o!r})" if o else ""
+    out, wrote = [], set()
+    for t in data.get("trades", []):
+        k = (t.get("option") or "", t["trade"])
+        if k not in have:
+            names = ", ".join(repr(n) for o, n in have if o == k[0]) or "none"
+            out.append(f"trades: {k[1]!r}{where(k[0])} matches no line items, so its bullets and note are not printed. "
+                       f"Use the trade name exactly as on the items: {names}")
+        elif t.get("bullets"):
+            wrote.add(k)
+    out += [f"{name!r}{where(o)} has no customer bullets, so its line-item descriptions print instead"
+            for o, name in have if (o, name) not in wrote]
+    options = {"", *(s.get("option") or "" for s in data.get("sections", []))}
+    out += [f"scopes: no option is named {s['option']!r}, so its text is not printed"
+            for s in data.get("scopes", []) if (s.get("option") or "") not in options]
+    if any(a.get("bullets") for a in data.get("areas") or []):
+        out.append("areas: only the name and option print; put the bullets under trades")
+    return out
 
 
 def main(argv=None) -> int:
@@ -630,14 +749,11 @@ def main(argv=None) -> int:
     company = json.loads(a.company.read_text(encoding="utf-8"))
     job = Job(data, company)
     problems = [f"{s['name']}: '{i.get('description', '?')}' has no trade" for s, i in job.items() if not i.get("trade")]
-    for msg in problems[:10]:
+    for msg in problems[:10] + wording_problems(data):
         print("! " + msg, file=sys.stderr)
 
     a.out.mkdir(parents=True, exist_ok=True)
-    # Forefront names files by the customer's last name: "Wegener - Reconstruction Agreement.pdf"
-    cust = (data.get("customer") or "").strip()
-    last = cust.split(",")[0].strip() if "," in cust else (cust.split()[-1] if cust else "")
-    stem = safe(last or data.get("estimate_number") or "Estimate")
+    stem = file_stem(data)      # "Wegener - Reconstruction Agreement.pdf"
     wanted = {w.strip() for w in a.only.split(",")}
     written = []
     if "estimate" in wanted:
@@ -670,6 +786,10 @@ def main(argv=None) -> int:
     est = [i["description"] for _, i in job.items() if i.get("price_source") == "estimated"]
     if est:
         print(f"{len(est)} items priced without price-book history: " + "; ".join(est[:12]))
+    for name in job.d.get("owner_doing") or []:
+        print(f"Owner is doing: {name}. Check that no trade's bullets still promise it.")
+    if job.options and not job.units and "agreement" in wanted:
+        print("Agreement: base price only. When the customer picks a package, set accepted_options and run this again.")
     for f in written:
         print(f"-> {f}")
     core = [f for f in written if not f.name.endswith(("Material Selection Approval.pdf", "Itemized Estimate.pdf"))]

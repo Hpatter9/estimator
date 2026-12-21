@@ -67,6 +67,10 @@ tool to spread out usage. Where a tool differs:
   calcs and notes as Hunter wrote them, and change only what the new scope changes (lines to add, lines another
   party is paying for, lines mitigation has since made unnecessary). Don't re-scope the room from photos to
   smaller quantities: his numbers came from being on site. List what you changed in the report.
+- **Customer picked a package**: in estimate.json set `"accepted_options"` to the option names they took (`[]` for the
+  base only) and `"owner_doing"` to the `owner_can_do` labels they'll handle themselves (`[]` for none), then re-run
+  step 4. Every document then carries just what was picked, at the price the Estimate quoted. Take anything the owner
+  is doing out of the trade bullets. Don't delete sections or lines: the next change of mind needs them.
 - **Revise**: change the existing estimate.json and re-run step 4. Don't start over. If the user only needs one
   document right now ("I only need the estimate for now"), use `--only estimate`; otherwise render them all.
 
@@ -142,7 +146,8 @@ only when the item isn't on the list (`now` is the last 12 months' price, or an 
 yearly increase; never the all-time `median`, which lags behind rising prices). If the lookup says the price list is
 out of date, say so in your summary to Hunter. When two wordings exist for
 the same work, pick the one on the list. Items with neither get a realistic price and
-`price_source: "estimated"`. The user needs to check those, so they are flagged in the PDF and the summary.
+`price_source: "estimated"`. The user needs to check those: render.py lists them, so name them in the summary
+(no PDF marks them, since the PDFs go out).
 `python scripts/price_lookup.py --components <words>` shows material / equipment / labor component costs, for
 pricing a bid item or explaining a price. When Xactimate's trade summary is loaded, the lookup also shows each list
 item's labor hours and material cost per unit: use them to build a price for work that isn't on the list (labor hours
@@ -438,7 +443,8 @@ estimate (often a PDF attached to the adjuster's reply) and the claim number. Wh
 
 ### File names
 
-render.py names the documents by the customer's last name: `<Last Name> - Reconstruction Estimate.pdf`,
+Set `"file_name"` in estimate.json to choose the name (multi-party jobs: `"Maple Court - Unit 12"`). Otherwise
+render.py names the documents by the customer's last name, or the whole name for a company or association: `<Last Name> - Reconstruction Estimate.pdf`,
 `<Last Name> - Reconstruction Agreement.pdf` and `<Last Name> - Xactimate Estimate.pdf`.
 
 ## 5. Report back

@@ -29,6 +29,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 sys.path.insert(0, str(Path(__file__).parent))
+from file_names import file_stem, safe  # noqa: E402
 from xactimate_pdf import GROUP_ORDER, group_of  # noqa: E402
 
 REFS = Path(__file__).resolve().parent.parent / "references"
@@ -142,8 +143,7 @@ def main(argv=None) -> int:
     ap.add_argument("--name", help="file name stem (default: the customer's last name)")
     a = ap.parse_args(argv)
     data = json.loads(a.estimate.read_text(encoding="utf-8"))
-    cust = (data.get("customer") or "").strip()
-    stem = a.name or (cust.split(",")[0].strip() if "," in cust else (cust.split()[-1] if cust else "Estimate"))
+    stem = safe(a.name) or file_stem(data)
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{stem} - Xactimate Entry Sheet.pdf"
     res = render(data, path)

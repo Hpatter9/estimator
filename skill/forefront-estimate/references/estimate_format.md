@@ -14,6 +14,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   "overhead_pct": 10,
   "profit_pct": 10,
   "tax_pct": 0,
+  "file_name": "",
 
   "rooms": [
     {"name": "Kitchen", "height_ft": 8, "floor_sf": 153.36, "wall_sf": 362.91, "floor_perimeter_lf": 46.29}
@@ -61,14 +62,23 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 - **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
   each gets its own section and subtotal, and all of them add into the Total Job Price instead of being optional
   add-ons. An empty base scope is left out.
-- **trades**: the customer bullets, one entry per trade per option. A trade without an entry falls back to its
+- **tax_pct**: sales tax rate for the job, figured on every line (labor and material) and included in all four documents.
+  A line with its own `tax` amount uses that instead. Leave it 0 unless the job is to be taxed this way.
+- **file_name**: optional; what the PDFs are called ("Maple Court - Unit 12"). Without it, the customer's last name, or a
+  company's or association's whole name.
+- **accepted_options** / **owner_doing**: set only once the customer has picked. Option names they took (`[]` = base only)
+  and `owner_can_do` labels they'll do themselves (`[]` = none). Accepted options join the base, the others drop out, the
+  owner's lines come off, in every document. Leave both out until then.
+- **trades**: the customer bullets, one entry per trade per option. `trade` must be spelled exactly as on the items;
+  render.py warns when an entry matches none. A trade without an entry falls back to its
   line-item descriptions, which reads badly, so write one for every trade that has items.
 - **scopes**: the "areas" line under Base Scope / each optional add-on (only printed when there are add-ons).
-- **intro**: the "How this estimate is organized." box; leave "" unless there are optional add-ons.
+- **intro**: the "How this estimate is organized." box, printed on the Agreement only (the Estimate's packages say it); leave "" unless there are optional add-ons.
 - **areas**: optional; the rows of the "What's in each package" grid on the Estimate. Each is
-  `{"name": "Kitchen & Dining", "sections": ["Kitchen", "Dining Room"], "bullets": [...], "option": ""}` with
+  `{"name": "Kitchen & Dining", "option": ""}` with
   `option` set to the add-on name for optional areas. Without it the grid has one row per scope.
 - **owner_supplied**: optional list of what the owner buys ("Pergo Outlast+ flooring and matching stair nosing").
+- **owner_supplied** and **timeline** print on the Estimate and the Agreement.
 - **timeline**: optional `{"lead": "About 2 weeks after approval", "duration": "About 3 weeks"}`.
 - Item **owner_can_do**: optional label on a base-scope line the owner could do instead (appliance detach &
   reset, utility sink). Lines with the same label are summed into the Estimate's "Items you can handle yourself"
@@ -112,7 +122,7 @@ Per item: `"group"` overrides the italic sub-heading the item prints under insid
 overrides its Recap by Category line. Normally leave both out: they are worked out from the description.
 Sub-headings print in this order: General, Demolition, Framing, Insulation, Drywall, Electrical, Light Fixtures,
 Plumbing, Tub and Surround, Vanity, Cabinets, Appliances, Paint, Baseboard, Snaplock Laminate, Vinyl Plank,
-Hardwood, Carpet, Tile, Doors and Casing, Window Trim, Shelving, Mirrors, Bath Accessories, HVAC, Contents,
+Vinyl Flooring, Hardwood, Carpet, Tile, Doors and Casing, Window Trim, Shelving, Mirrors, Bath Accessories, HVAC, Contents,
 Cleaning. Paint for baseboard prints under Baseboard and paint for doors under Doors and Casing, like Xactimate.
 
 `rooms[].name` must match the section name exactly for the dimension block (SF Walls, SF Walls & Ceiling,

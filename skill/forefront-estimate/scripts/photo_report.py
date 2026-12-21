@@ -37,6 +37,7 @@ from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, KeepTogether, 
                                 Table, TableStyle)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from file_names import file_stem  # noqa: E402
 from xactimate_pdf import BOTTOM, BODY_W, CELL, CENTER_B14, FB, LM, PH, PW, TOP, Pages, St  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -70,15 +71,6 @@ def load_photo(path: Path) -> tuple[bytes, tuple[int, int]]:
     return buf.getvalue(), img.size
 
 
-def last_name(customer: str) -> str:
-    cust = (customer or "").strip()
-    return cust.split(",")[0].strip() if "," in cust else (cust.split()[-1] if cust else "")
-
-
-def safe(name: str) -> str:
-    return "".join(ch if ch.isalnum() or ch in " -_.,&" else "_" for ch in name).strip() or "Photo"
-
-
 def header_block(info: dict) -> Table:
     rows = [(k, info.get(f)) for k, f in [("Client:", "customer"), ("Property:", "address"),
                                           ("Claim Number:", "claim_number"), ("Date of Loss:", "date_of_loss"),
@@ -91,7 +83,7 @@ def header_block(info: dict) -> Table:
 
 
 def build(picks: dict, photo_dir: Path | None, estimate: dict, out_dir: Path, per_page: int = 2) -> Path:
-    info = {k: estimate.get(k) for k in ("customer", "address", "claim_number", "estimate_number")}
+    info = {k: estimate.get(k) for k in ("customer", "address", "claim_number", "estimate_number", "file_name")}
     info.update({k: v for k, v in picks.items() if k != "photos" and v})
     info.setdefault("date", date.today().isoformat())
     title = info.pop("title", None) or "Photo Report"
@@ -138,7 +130,7 @@ def build(picks: dict, photo_dir: Path | None, estimate: dict, out_dir: Path, pe
     d = date.fromisoformat(str(info["date"])[:10])
     pages = Pages(company, info.get("estimate_number") or title, f"{d.month}/{d.day}/{d.year}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{safe(last_name(info.get('customer') or '') or info.get('estimate_number') or 'Job')} - Photo Report.pdf"
+    path = out_dir / f"{file_stem(info, 'Job')} - Photo Report.pdf"
     doc = BaseDocTemplate(str(path), pagesize=(PW, PH), leftMargin=LM, rightMargin=LM, topMargin=PH - TOP,
                           bottomMargin=BOTTOM, title=f"{title} - {info.get('address') or ''}".strip(" -"),
                           author=company.get("legal_name", ""))
