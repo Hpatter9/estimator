@@ -32,6 +32,7 @@ DIM_PATTERNS = {
     "ceiling_sf": r"([\d,]+\.\d+)\s*SF Ceiling",
     "floor_sf": r"([\d,]+\.\d+)\s*SF Floor",
     "perimeter_lf": r"([\d,]+\.\d+)\s*LF Floor Perimeter",
+    "ceiling_perimeter_lf": r"([\d,]+\.\d+)\s*LF Ceil\. Perimeter",
 }
 TIGHT = 12.5  # max gap (pt) between an item line and its wrapped continuation
 NOTE_GAP = 22  # max gap between lines of the same note
@@ -197,12 +198,13 @@ def parse_xactimate(path: Path) -> ParseResult:
             elif (ln.regular or ln.bold) and (m := ITEM_RE.match(t)):  # bid items print in bold
                 nums = [money(x) for x in re.findall(MONEY, m["nums"])]
                 if has_op:
-                    *prices, tax, _op, total = nums
+                    *prices, tax, op, total = nums
                 else:
-                    *prices, tax, total = nums
+                    op, (*prices, tax, total) = None, nums
                 item = LineItem(description=m["desc"].strip(), quantity=money(m["qty"]) if m["qty"] else 0.0,
                                 unit=m["unit"],
-                                unit_price=round(sum(prices), 2), tax=tax, group=group, price_source="history")
+                                unit_price=round(sum(prices), 2), tax=tax, group=group, price_source="history",
+                                printed_op=op)
                 item_totals[id(item)] = total
                 pending.append(item)
                 last_kind = "item"
@@ -234,7 +236,9 @@ def _header(text: str, est: Estimate) -> None:
     if prop:
         est.address = f"{prop[1].strip()}, {prop[2].strip()}"
     est.claim_number = grab("Claim Number")
-    est.loss_type = grab("Type of Loss")
+    # Older exports say "Type of Loss" (sometimes at the end of the claim number's line); Forefront's say "Type of Estimate".
+    kind = re.search(r"Type of (?:Loss|Estimate):[ \t]*(\S.*)$", text, re.M)
+    est.loss_type = kind[1].strip() if kind else ""
     name = grab("Estimate")
     if name:
         est.title = name

@@ -3,7 +3,7 @@
 The Xactimate-style line items are the backbone: they set quantities and prices, and the customer documents are
 built from them. Write them in Xactimate wording, using items from the price book wherever one fits.
 
-## Quantities from the DocuSketch measurements (read_esx.py)
+## Quantities from the measurements (the iPhone scan with read_scan.py, else DocuSketch's floor plans)
 
 | Work | Quantity |
 |---|---|
@@ -14,9 +14,9 @@ built from them. Write them in Xactimate wording, using items from the price boo
 | Baseboard, quarter round, base shoe | Floor perimeter LF |
 | Masking walls (per LF) | Ceiling perimeter LF |
 
-- DocuSketch exports every room at an 8' ceiling. If the user gives real heights, re-run `read_esx.py` with
-  `--height "Room=10"`; walls change, floors don't. If you don't know, say in the questions that heights were
-  assumed at 8'.
+- A Keystone Scan has real heights. DocuSketch draws every room at an 8' ceiling: if the user gives real heights, work
+  the walls out again with them (`read_scan.py --height "Room=10"` for a scan); walls change, floors don't. If you don't
+  know, list the 8' heights as an assumption.
 - Only scope rooms the notes/photos say are affected. Large sketches include the whole house.
 - Flooring that runs continuously into unaffected rooms usually has to be replaced through to a break (doorway,
   transition) — scope the continuous area and say so in a line-item note.
@@ -62,10 +62,10 @@ Labor minimums: always check every Xactimate category and add one where the cate
 
 1. Search: `python scripts/price_lookup.py <words> [--unit SF] [--list COBO8X_OCT26]`. It shows each item's price
    on every loaded Xactimate price list (CODE8X_OCT26 = Denver, COBO8X_OCT26 = Boulder) next to Forefront's
-   history (`median`, `latest`, `used`). Use the list for the job's market. The most-used items are
+   history (`now`, `median`, `last used`, `used`). Use the list for the job's market. The most-used items are
    listed in `references/common_items.md`.
 2. Use the item's description and unit exactly. Price from the market's list when the item is on it (`price_source: "price_list"`);
-   otherwise at `median` (`price_source: "price_book"`). The list's R&R items are split into install-only and
+   otherwise at `now`, never `median` (`price_source: "price_book"`; SKILL.md step 2 covers a `now` marked *). The list's R&R items are split into install-only and
    "Remove ..." rows priced from its REPLACE and REMOVE columns, so "Snaplock Laminate - simulated wood flooring"
    and "Remove Snaplock Laminate - ..." both have list prices.
 3. The list doesn't cover every trade (painting, insulation, light fixtures and some cleaning items aren't on it);

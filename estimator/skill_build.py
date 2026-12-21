@@ -34,6 +34,7 @@ class Room:
     ceiling_sf: float | None = None
     wall_sf: float | None = None
     perimeter_lf: float | None = None
+    ceiling_perimeter_lf: float | None = None
 
 
 @dataclass
@@ -46,6 +47,7 @@ class LineItem:
     note: str = ""
     group: str = ""
     price_source: str = ""
+    printed_op: float | None = None
 
 
 @dataclass
@@ -83,17 +85,32 @@ Every room's items are checked against the printed "Totals:" line; the summary s
 
 XACT_MAIN = '''
 
+def room_json(s: "Section") -> dict:
+    """A room under the names render.py reads (its perimeter is floor_perimeter_lf there)."""
+    r = {k: v for k, v in vars(s.room).items() if v is not None and k != "perimeter_lf"}
+    if s.room.perimeter_lf is not None:
+        r["floor_perimeter_lf"] = s.room.perimeter_lf
+    return r | {"name": s.name}
+
+
+def item_json(i: "LineItem", op_pct: float) -> dict:
+    out = {"description": i.description, "quantity": i.quantity, "unit": i.unit, "unit_price": i.unit_price,
+           "tax": i.tax, "note": i.note, "group": i.group, "trade": "", "price_source": "xactimate"}
+    if i.printed_op is not None:
+        # The O&P Xactimate printed. render.py uses it while the line is unchanged, and works it out again once it isn't.
+        out["printed"] = {"op": i.printed_op, "quantity": i.quantity, "unit_price": i.unit_price, "tax": i.tax, "op_pct": op_pct}
+    return out
+
+
 def to_json(result: "ParseResult") -> dict:
     est = result.estimate
+    op_pct = est.overhead_pct + est.profit_pct
     return {
         "estimate_number": est.title, "customer": est.customer, "address": est.address,
-        "claim_number": est.claim_number, "loss_type": est.loss_type, "price_list": est.price_list,
+        "claim_number": est.claim_number, "type_of_estimate": est.loss_type, "price_list": est.price_list,
         "overhead_pct": est.overhead_pct, "profit_pct": est.profit_pct,
-        "rooms": [vars(s.room) | {"name": s.name} for s in est.sections if s.room],
-        "sections": [{"name": s.name, "option": "", "items": [
-            {"description": i.description, "quantity": i.quantity, "unit": i.unit, "unit_price": i.unit_price,
-             "tax": i.tax, "note": i.note, "group": i.group, "trade": "", "price_source": "xactimate"}
-            for i in s.items]} for s in est.sections],
+        "rooms": [room_json(s) for s in est.sections if s.room],
+        "sections": [{"name": s.name, "option": "", "items": [item_json(i, op_pct) for i in s.items]} for s in est.sections],
         "check": result.report(), "printed_total": result.printed_total,
     }
 
@@ -113,6 +130,8 @@ if __name__ == "__main__":
     print(f"Printed total (incl. O&P): {data['printed_total']}")
     for s in data["sections"]:
         print(f"  {s['name']}: {len(s['items'])} items")
+    if not data["type_of_estimate"]:
+        print("! The PDF doesn't say the type of loss: set type_of_estimate (Water / Fire / Mold), or it prints as Water.")
     if a.json:
         a.json.write_text(json.dumps(data, indent=2), encoding="utf-8")
         print(f"Saved to {a.json}")

@@ -26,6 +26,7 @@ class LineItem(BaseModel):
     trade: str = ""  # trade on the customer estimate ("Plumbing / Shower", "Finish Carpentry / Trim")
     customer_text: str = ""  # plain-English bullet for the customer estimate
     price_source: str = ""  # "history", "ai", "manual" - lets you see what to double-check
+    printed_op: Optional[float] = None  # the O&P the source Xactimate printed on this line
 
     @property
     def extended(self) -> float:

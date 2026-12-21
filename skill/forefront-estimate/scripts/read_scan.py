@@ -6,7 +6,8 @@ AI, no extra packages.
     python read_scan.py room-scan-3212-20261125-1410.json --height "Kitchen=9" --json rooms.json
 
 Prints one line per room: ceiling height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter
-LF (doorways and open walls taken out: that's the baseboard run) and ceiling perimeter LF, then each room's doors,
+LF (doorways and open walls taken out: that's the baseboard run) and ceiling perimeter LF, then the scanner's warnings
+(a size to check, rooms that overlap), rooms scanned in several pieces with their total, and each room's doors,
 windows, openings and the fixtures the scanner recognised. The numbers come straight from the scan, so they're not
 read off a picture. --height replaces a room's measured ceiling height (wall SF is worked out again from it).
 """
@@ -36,6 +37,10 @@ class ScanRoom:
     # Stairs, railings and the like (what the scanner can't see), added by hand or measured with the camera.
     extras: list[dict] = field(default_factory=list)
     notes: str = ""
+    # The scanner's own warnings: read them before using the room's numbers.
+    check: list[str] = field(default_factory=list)
+    space: str = ""                      # the same on every piece of one room that was scanned in pieces
+    ceiling_sf: float | None = None      # only when it isn't the floor: a sloped ceiling's real area, typed by Hunter
 
 
 def _ft_in(v: float) -> str:
@@ -56,6 +61,16 @@ def _extra(x: dict) -> str:
     if x.get("heightFt"):
         bits.append(f"{_ft_in(x['heightFt'])} {'rise' if kind == 'stairs' else 'tall'}")
     return f"{kind}: " + ", ".join(bits) + (f" ({x['note']})" if x.get("note") else "")
+
+
+def _checks(v) -> list[str]:
+    """The room's "check" as plain lines: a line, a list of them, or {"overlap": "...", ...}."""
+    if isinstance(v, dict):
+        v = list(v.values())
+    out = []
+    for x in v if isinstance(v, list) else [v]:
+        out += _checks(x) if isinstance(x, (list, dict)) else [x.strip()] if isinstance(x, str) and x.strip() else []
+    return out
 
 
 def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanRoom]:
@@ -91,6 +106,9 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             extras=[{k: v for k, v in x.items() if k != "id" and v is not None} for x in r.get("extras", []) or []],
             walls_lf=[round(w.get("lengthFt", 0), 2) for w in walls],
             notes=(r.get("notes") or "").strip(),
+            check=_checks(r.get("check")),
+            space=str(r.get("space") or ""),
+            ceiling_sf=round(r["ceilingAreaSF"], 2) if r.get("ceilingTyped") and r.get("ceilingAreaSF") else None,
         ))
     # Two rooms with the same name get (1), (2), as the ESX reader did.
     counts: dict[str, int] = {}
@@ -123,6 +141,26 @@ def main(argv=None) -> int:
     print(f"{'Room':<26} {'Ht ft':>6} {'Floor SF':>9} {'Wall SF':>8} {'Floor LF':>9} {'Ceil LF':>8}")
     for r in rooms:
         print(f"{r.name[:26]:<26} {r.height_ft:>6.2f} {r.floor_sf:>9.2f} {r.wall_sf:>8.2f} {r.floor_perimeter_lf:>9.2f} {r.ceiling_perimeter_lf:>8.2f}")
+    # Warnings first, before anyone uses the numbers.
+    if any(r.check for r in rooms):
+        print("\n! CHECK THESE SIZES before using them (the scanner's own warnings):")
+        for r in rooms:
+            for c in r.check:
+                print(f"  ! {r.name}: {c}")
+        print()
+    spaces: dict[str, list[ScanRoom]] = {}
+    for r in rooms:
+        if r.space:
+            spaces.setdefault(r.space, []).append(r)
+    for same in spaces.values():
+        if len(same) > 1:
+            total = lambda k: f"{sum(getattr(r, k) for r in same):.2f}"
+            twice = " (any overlap warned about above is counted twice in this)" if any(r.check for r in same) else ""
+            print(f"  One room scanned in {len(same)} pieces: {', '.join(r.name for r in same)}. Together: floor {total('floor_sf')} SF, "
+                  f"walls {total('wall_sf')} SF, floor perimeter {total('floor_perimeter_lf')} LF, ceiling perimeter {total('ceiling_perimeter_lf')} LF{twice}")
+    for r in rooms:
+        if r.ceiling_sf:
+            print(f"  {r.name}: ceiling {r.ceiling_sf:.2f} SF (typed in the app; not the same as the floor)")
     for r in rooms:
         extra = r.openings + [f"fixture: {f}" for f in r.fixtures] + [f"curved wall {c}" for c in r.curved_walls] + [_extra(x) for x in r.extras]
         if extra:
