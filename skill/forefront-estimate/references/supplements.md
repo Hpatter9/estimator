@@ -107,9 +107,13 @@ job.
 
 ## 6. Write it
 
-1. **First line our estimate up with theirs**: add what they caught and we missed, take out what we concede, fix our own mistakes.
+1. **First line our estimate up with theirs**: add what they caught and we missed, fix our own mistakes, and take out what Hunter
+   concedes. Do it in a copy: `"file_name": "<Last> - Revised"`, today's date, its own folder, never over the approved or sent
+   file. Tell Hunter what changed and the new total. Don't attach it to anything until he agrees.
 2. Show Hunter a table: the ask, their line, quantity, amount, the evidence, the six answers; then the concessions; then the
-   questions. **STOP until he answers.**
+   questions. **STOP until he answers.** If he isn't there to answer, write the supplement as a draft for him:
+   `python scripts/supplement_pdf.py supplement.json --out <outputs> --draft` prints it marked DRAFT with every open check in red. It
+   never goes to the carrier.
 3. Write `supplement.json` (format in `references/supplements_format.md`) and run
    `python scripts/supplement_pdf.py supplement.json --out <outputs>`. It makes `<Last> - Supplement Request <n>.pdf`: our added and
    changed lines in **bold**, their related lines beside them with their line numbers, and a separate supplement total. A bid
@@ -134,7 +138,8 @@ The email, in Hunter's voice (SKILL.md, section 6):
 >
 > Thanks,
 
-One sentence of reason per ask: a gap in their own estimate, a measurement, a photo by number, or a guideline you have actually
+Keep it to about 100 words: the total asked for and the three largest items. The PDF lists the rest, so don't repeat it line by
+line. Attach the supplement and the photo report only. One sentence of reason per ask: a gap in their own estimate, a measurement, a photo by number, or a guideline you have actually
 read. Hunter can also offer to match their number once the scope is agreed. That offer is his to make.
 
 ## 7. When the adjuster answers, or sends their own list

@@ -9,6 +9,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   "estimate_number": "DOE_123_REC",
   "date": "2026-10-09",
   "claim_number": "",
+  "carrier": "",
   "intro": "",
   "markup_pct": null,
   "overhead_pct": 10,
@@ -67,13 +68,19 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   really right ("special order, supplier quote in files").
 - **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
   each gets its own section and subtotal, and all of them add into the Total Job Price instead of being optional
-  add-ons. An empty base scope is left out.
+  add-ons. An empty base scope is left out. Give each unit its own "General Conditions" section, with the unit's `option`
+  and `area`: it then counts in that unit's total in every PDF.
+- **carrier**: the insurance company's name, on a claim. Prints on the Itemized Estimate's cover. **project**: with no claim,
+  what prints there instead ("Kitchen repair"); without it, "<type_of_estimate> repair".
+- **material_labor**: `true` splits the Itemized Estimate's amounts into material and labor. It prints only when every line has a
+  split (`material`, or the trade summary); render.py names the lines that don't. Only when someone asks for it.
+- **minimum_ok**: `{"Electrical": "why"}` leaves that trade's labor minimum off on purpose. Never prints.
 - **tax_pct**: sales tax rate for the job, figured on every line (labor and material) and included in all four documents.
   A line with its own `tax` amount uses that instead. Leave it 0 unless the job is to be taxed this way.
 - **file_name**: optional; what the PDFs are called ("Maple Court - Unit 12"). Without it, the customer's last name, or a
   company's or association's whole name.
-- **payment_schedule**: `false` leaves the deposit and payment table off the Estimate (a property manager still looking at the
-  price). It never changes the Agreement.
+- **payment_schedule**: `false` leaves the deposit and payment table off the Estimate, and the deposit sentence off the
+  Xactimate PDF (a property manager still looking at the price). Keep deposits out of the bullets and `intro` too. It never changes the Agreement.
 - **preliminary**: `true` prints a plain "Preliminary, before demolition" line at the top of the Estimate and the Itemized
   Estimate. Take it off once the walls are open and the quantities are checked.
 - **accepted_options** / **owner_doing**: set only once the customer has picked. Option names they took (`[]` = base only)
@@ -146,7 +153,11 @@ Cleaning. Paint for baseboard prints under Baseboard and paint for doors under D
 
 `rooms[].name` must match the section name exactly for the dimension block (SF Walls, SF Walls & Ceiling,
 SY Flooring, LF Ceil. Perimeter, SF Ceiling, SF Floor, LF Floor Perimeter, Height) to print. Optional room keys:
-`ceiling_sf` (defaults to floor_sf) and `ceiling_perimeter_lf` (defaults to floor_perimeter_lf).
+`ceiling_sf` (defaults to floor_sf) and `ceiling_perimeter_lf` (defaults to floor_perimeter_lf, which is too short in a room with
+doorways: copy it from `read_scan.py`, or use the full 2 x (L + W)).
+
+"Source - ..." over the line items says where the sizes came from: DocuSketch, or "Room Scan" when a sketch is a
+`room-scan-...` picture. For anything else set `"xactimate": {"source_area": "Source - Field Measurements"}`.
 
 Items whose description starts with "Remove" or "Tear out" show their price in REMOVE; everything else in REPLACE.
 

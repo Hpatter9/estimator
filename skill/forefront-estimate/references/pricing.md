@@ -7,7 +7,7 @@ minimum, pricing to a target, markup, mitigation estimates, small adds.
 
 `python scripts/price_lookup.py "tape joint" "drywall per lf up to 2" "paint baseboard" [--unit SF] [--list CODE8X_OCT26] [--json]`
 
-- Put several searches in one call. Copy the description and the unit **exactly** (use `--json` to avoid retyping).
+- Put several searches in one call, **each in its own quotes**. Loose words are one search. Copy the description and the unit **exactly** (use `--json` to avoid retyping).
 - It shows one column per Xactimate list loaded (CODE8X = Denver metro, COBO8X = Boulder County), then Forefront's
   history: `now`, `median`, `last used`, `used`. `references/common_items.md` lists the most-used items.
 - `--components <words>` shows material, equipment and labor component costs, for a bid item or an allowance.
@@ -37,7 +37,11 @@ and on revisions.
 
 1. Run `python scripts/labor_minimums.py estimate.json --list <market>`. For each trade it prints the labor found, the
    list minimum, how much it is short, the line to add with its note, and the room. Add those lines.
-2. It says plainly which trades it can't work out. Do those by hand:
+   It already knows: a trade that only tears out is demolition and owes none; with new floor on the job, a vapor barrier,
+   light slab grinding, T-moldings and cement board under floor tile are the flooring crew's.
+2. It says plainly which trades it can't work out, with the usual material cost of common lines and the answer that
+   cost would give. Check those costs, put them on the lines as `material`, run it again, and call them approximate in the
+   report. Do the rest by hand:
    - Group the lines by Xactimate category (Drywall, Electrical, Plumbing, Cabinetry, Finish Carpentry, Framing,
      Flooring by material, HVAC, Finish Hardware ...). An hourly carpenter counts under Finish Carpentry, a framer and
      backing under Framing.
@@ -51,6 +55,8 @@ and on revisions.
    trade. Note the math: "Labor minimum $322.48 less $53.02 electrical labor in the line items above".
 4. Put it **in the room with that work** (the room with the most of it), not in a section of its own. Its `trade` is the
    trade it covers. No customer bullet for it.
+   To leave one off on purpose (Hunter's call, or an owner's small add with a crew already there), put
+   `"minimum_ok": {"Electrical": "<why>"}` in estimate.json and say so in the report.
 5. **Categories with no minimum** on the list get none: painting, cleaning, contents, demolition, doors. Insulation is
    the exception and is checked on every job that has any.
 6. Within about 10% over its minimum: add none, and say Xactimate may add it when Hunter enters the estimate.

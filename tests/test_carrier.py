@@ -373,3 +373,35 @@ def test_a_bid_takes_the_place_of_their_lines(tmp_path):
         i["replaces"] = [{"line": 50, "rcv": 300}]
     d["items"][1]["action"] = "add"
     assert any("come off twice" in s for s in m.review(d)[0])
+
+
+# ---------------------------------------------------------------- faults found by writing whole jobs with the skill
+
+def test_filling_drying_holes_is_the_repair():
+    c = pair({"Den": [mine("Fill holes created by wall cavity drying", 12, "EA", 3), mine("Air mover", 1, "EA", 30)]}, {"Den": [line(1, "Dry wall cavities - drying", 1, "EA", 50)]})
+    assert [x["description"] for x in c["missing_from_theirs"]] == ["Fill holes created by wall cavity drying"]
+    assert [x["description"] for x in c["not_reconstruction_ours"]] == ["Air mover"] and c["ours"]["reconstruction"] == 43.2
+
+
+def test_two_names_for_masking_are_one_job():
+    c = pair({"Den": [mine("Mask wall - plastic, paper, tape (per LF)", 14, "LF", 2)]}, {"Den": [line(1, "Mask and prep for paint - plastic, paper, tape (per LF)", 14, "LF", 2)]})
+    assert not c["missing_from_theirs"] and len(c["covered_differently"]) == 1
+
+
+def test_more_floor_back_than_came_out_is_pointed_at():
+    c = pair({"Bath": [mine("Tile floor covering", 60, "SF", 18)]}, {"Bath": [line(1, "Remove Tile floor covering", 40, "SF", 4)]})
+    assert "we put back 60 SF and they took out 40 SF (line 1)" in c["ours_to_check"][0]["why"]
+    c = pair({"Bath": [mine("Tile floor covering", 41, "SF", 18)]}, {"Bath": [line(1, "Remove Tile floor covering", 40, "SF", 4)]})
+    assert not c["ours_to_check"]
+
+
+def test_a_draft_shows_hunter_what_is_open(tmp_path):
+    d = supplement(conceding=["Supervision can come off."])
+    d["items"][0]["checks"].update(existed="unknown")
+    code, said = write(tmp_path, d, "--draft")
+    assert code == 0 and "for Hunter only" in said and [f.name for f in tmp_path.glob("*.pdf")] == ["Sample - DRAFT Supplement Request 2.pdf"]
+    with pdfplumber.open(tmp_path / "Sample - DRAFT Supplement Request 2.pdf") as p:
+        text = " ".join(" ".join(page.extract_text() for page in p.pages).split())
+    assert "Not for the carrier" in text and "Hunter to confirm: Was it there before the loss?" in text
+    d["items"][0]["quantity"] = 0
+    assert write(tmp_path, d, "--draft")[0] == 1

@@ -17,6 +17,7 @@ adjuster has one (Hunter's rule). Property managers and companies get one with t
    `python scripts/photo_report.py picks.json --photos photos/ --estimate estimate.json --out <outputs>`.
 
 It writes `<Last Name> - Photo Report.pdf`, 2 photos a page (`--per-page 4` for many). Add `"date_of_loss"` when known.
+The date on it is the estimate's; set `"date"` in picks.json for another one.
 Without an estimate.json, put `customer`, `address` and the rest in picks.json. Set `title` when it is about one thing
 ("Photo Report - Furnace"), and leave the claim number off a report for a sub. USAA has limited attachment size: keep it
 under 7 MB there.

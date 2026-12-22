@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Write "<Last> - Supplement Request <n>.pdf" from supplement.json (references/supplements_format.md).
 
-    python supplement_pdf.py supplement.json --out DIR [--check] [--no-prices]
+    python supplement_pdf.py supplement.json --out DIR [--check] [--no-prices] [--draft]
 
 Looks like our Itemized Estimate. What we're asking for is in bold; the carrier's own lines are printed beside it in
 regular type, with their line numbers, for reference only and never in the total.
 
 It stops, and says why, when an ask hasn't been checked, when one failed a check and Hunter hasn't OK'd it, when a photo
-number is missing, or when there is no photo report. --check only lists what's open and writes nothing.
+number is missing, or when there is no photo report. --check only lists what's open and writes nothing. --draft writes
+"<Last> - DRAFT Supplement Request <n>.pdf" for Hunter to read while questions are open: every page says DRAFT and each open
+question is printed in red under its item. It never goes to the carrier. What is listed under FIX FIRST stops it too.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from itemized_pdf import (BIG, FOOT, HAIR, INK, LAB, LABR, NAVY, NUM, NUMB, P, P
 from our_wording import ours
 from reportlab.platypus import CondPageBreak, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
+OPEN = look.S("open", fontName="Helvetica-Bold", fontSize=7.8, leading=10.2, textColor=look.colors.HexColor("#b42318"))
 CHECKS = OrderedDict([
     ("existed", "Was it there before the loss?"),
     ("photo", "Does a clear photo show it?"),
@@ -83,6 +86,16 @@ class Money:
             return {"ext": 0.0, "tax": 0.0, "op": 0.0, "total": 0.0, "theirs": theirs, "ask": -theirs}
         replaced = r2(sum(float(c.get("rcv") or 0) for c in i.get("replaces") or []))
         return {"ext": ext, "tax": tax, "op": op, "total": total, "theirs": replaced, "ask": r2(total - replaced)}
+
+
+def open_checks(i: dict) -> list[tuple[str, str]]:
+    """(check, "no" or "unknown") for each check on this item Hunter still has to settle."""
+    action, checks = i.get("action") or "add", i.get("checks") or {}
+    if i.get("hunter_ok") is True or action == "remove":
+        return []
+    skip = ("existed", "photo", "caused") if action == "change" and i.get("their_own_mismatch") else ()      # their line, their price
+    said = [(k, str(checks.get(k) or "unknown").strip().lower()) for k in CHECKS if k not in skip]
+    return [(k, a) for k, a in said if a in ("no", "unknown")]
 
 
 def review(d: dict) -> tuple[list[str], list[str]]:
@@ -144,17 +157,14 @@ def review(d: dict) -> tuple[list[str], list[str]]:
             else:
                 seen[str(c["line"])] = what
         checks = i.get("checks") or {}
-        ok = i.get("hunter_ok") is True
-        for key, q in CHECKS.items():
+        ask += [f"{what}: {CHECKS[k]}" if a == "unknown" else f"{what}: the answer to \"{CHECKS[k]}\" is no. Leave it out, or does Hunter want it in anyway?"
+                for k, a in open_checks(i)]
+        for key in CHECKS:
             if action == "remove" or (action == "change" and i.get("their_own_mismatch") and key in ("existed", "photo", "caused")):
                 continue        # their line, their price: nothing new to prove
             a = str(checks.get(key) or "unknown").strip().lower()
             if a not in ("yes", "no", "unknown"):
                 stop.append(f"{what}: checks.{key} must be yes, no or unknown")
-            elif a == "unknown" and not ok:
-                ask.append(f"{what}: {q}")
-            elif a == "no" and not ok:
-                ask.append(f"{what}: the answer to \"{q}\" is no. Leave it out, or does Hunter want it in anyway?")
         if action != "remove" and not (action == "change" and i.get("their_own_mismatch")) and str(checks.get("photo") or "").lower() == "yes" and not i.get("photos"):
             stop.append(f"{what}: says a photo shows it, but photos is empty. Give the numbers from the photo report")
         if i.get("asked_before") and not i.get("new_evidence"):
@@ -178,11 +188,11 @@ def review(d: dict) -> tuple[list[str], list[str]]:
     return stop, ask
 
 
-def render(d: dict, company: dict, path: Path) -> dict:
+def render(d: dict, company: dict, path: Path, draft: bool = False) -> dict:
     m, items, prices = Money(d), asking(d), not d.get("no_prices")
     carrier, n = d.get("carrier") or {}, int(d["number"])
     x = company.get("xactimate", {})
-    look.TITLE = f"Supplement Request {n}"
+    look.TITLE = f"{'DRAFT ' if draft else ''}Supplement Request {n}"
     date = dt.date.fromisoformat(d["date"]) if d.get("date") else dt.date.today()
     when = f"{date:%B} {date.day}, {date.year}"
     claim = f"Claim {carrier['claim_number']}"
@@ -224,8 +234,10 @@ def render(d: dict, company: dict, path: Path) -> dict:
     if d.get("photo_report"):
         how.append("Photo numbers are from the attached photo report.")
     left: list = [Paragraph(" ".join(how), SUB)]
+    if draft:
+        left.insert(0, Paragraph("DRAFT for Hunter. Not for the carrier: the questions in red are still open.", OPEN))
     if d.get("conceding"):
-        left += [Spacer(1, 7), Paragraph("WE AGREE WITH", LAB)] + [Paragraph("- " + esc(c["text"]), SUB) for c in d["conceding"]]
+        left += [Spacer(1, 7), Paragraph("WE AGREE WITH", LAB)] + [Paragraph("- " + esc(c["text"] if isinstance(c, dict) else c), SUB if not draft or (isinstance(c, dict) and c.get("hunter_ok") is True) else OPEN) for c in d["conceding"]]
     if d.get("corrections"):
         left += [Spacer(1, 7), Paragraph("CORRECTIONS TO OUR OWN ESTIMATE", LAB)] + [Paragraph("- " + esc(c), SUB) for c in d["corrections"]]
     if prices:
@@ -263,6 +275,8 @@ def render(d: dict, company: dict, path: Path) -> dict:
             what = [Paragraph(f"{number}. {verb}{esc(ours(i) if action != 'remove' else i['description'])}", PB)]
             tail = ". ".join(t for t in (str(i["reason"]).strip().rstrip("."), photos(i), f"Bid from {i['bid']} attached" if i.get("bid") else "") if t) + "."
             what.append(Paragraph(esc(tail), WHY))
+            if draft:
+                what += [Paragraph(esc(f"Hunter to confirm: {CHECKS[k]}" + (" We have it as no." if a == "no" else "")), OPEN) for k, a in open_checks(i)]
             first = len(rows)
             amount = f"{qty(i['quantity'])} {esc(i['unit'])}" if action != "remove" else ""
             if prices and action != "remove":
@@ -329,6 +343,7 @@ def main() -> int:
     p.add_argument("--out", type=Path, default=Path("."))
     p.add_argument("--check", action="store_true", help="list what is open and write nothing")
     p.add_argument("--no-prices", action="store_true", help="scope and quantities only")
+    p.add_argument("--draft", action="store_true", help="for Hunter only: write it marked DRAFT with the open questions on it")
     a = p.parse_args()
     d = json.loads(a.json.read_text(encoding="utf-8"))
     if a.no_prices:
@@ -344,16 +359,19 @@ def main() -> int:
     report = d.get("photo_report")
     if report and not any((f / Path(report).name).exists() for f in (a.json.parent, a.out)):
         print(f"! {Path(report).name} isn't beside supplement.json or in the output folder. Make it, and attach it, before this goes out.")
-    if stop or ask:
-        print("Nothing was written." + ("" if stop else " When Hunter has answered, put his answers in checks (or \"hunter_ok\": true on the item) and run it again."))
+    if stop or (ask and (a.check or not a.draft)):
+        print("Nothing was written." + ("" if stop else " When Hunter has answered, put his answers in checks (or \"hunter_ok\": true on the item) and run it again. "
+                                                        "To show him what is ready now, run it with --draft."))
         return 1
     if a.check:
         print("Ready to write.")
         return 0
     company = json.loads((look.ASSETS / "company.json").read_text(encoding="utf-8"))
     a.out.mkdir(parents=True, exist_ok=True)
-    path = a.out / f"{file_stem(d)} - Supplement Request {int(d['number'])}.pdf"
-    t = render(d, company, path)
+    path = a.out / f"{file_stem(d)} - {'DRAFT ' if a.draft else ''}Supplement Request {int(d['number'])}.pdf"
+    t = render(d, company, path, a.draft)
+    if a.draft:
+        print("DRAFT, for Hunter only. Don't attach it to anything for the carrier.")
     print(f"Wrote {path}\n{t['count']} item{'' if t['count'] == 1 else 's'}" + ("" if d.get("no_prices") else f", {'-' if t['items'] < 0 else ''}{money(abs(t['items']))}" + (f" + O&P {money(t['op'])}" if t["op"] else "")
                                                   + f". Total supplement requested {'-' if t['total'] < 0 else ''}{money(abs(t['total']))}"))
     return 0

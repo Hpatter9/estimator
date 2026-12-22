@@ -550,3 +550,25 @@ def test_instructions_dont_contradict_each_other():
         for gone in ("read_esx", "otherwise at `median`", "Job Total & Billing block", "drop that line from the script"):
             assert gone not in t, (name, gone)
     assert "Summary for Dwelling" not in text["estimate_format.md"]
+    for field in ("material", "material_labor", "checked", "minimum_ok", "carrier", "project"):
+        assert f"**{field}**" in text["estimate_format.md"] or f"`{field}`" in text["estimate_format.md"], field
+
+
+def test_every_switch_the_instructions_use_is_real():
+    """A command in the text that the script doesn't take sends a weaker AI in circles."""
+    import re
+    for f in [skill_build.SKILL / "SKILL.md", *(skill_build.SKILL / "references").glob("*.md")]:
+        for script, rest in re.findall(r"python scripts/(\w+\.py)([^`\n]*)", f.read_text(encoding="utf-8")):
+            code = (skill_build.SKILL / "scripts" / script).read_text(encoding="utf-8")
+            for flag in re.findall(r"(?<=[ \[])--[a-z-]+", rest):
+                assert f'"{flag}"' in code, (f.name, script, flag)
+
+
+def test_the_photo_report_carries_the_estimates_date(tmp_path):
+    Image.new("RGB", (400, 300)).save(tmp_path / "a.jpg")
+    (tmp_path / "picks.json").write_text(json.dumps({"photos": [{"file": "a.jpg", "caption": "Wall"}]}))
+    (tmp_path / "e.json").write_text(json.dumps({"customer": "Jane Doe", "date": "2020-02-03"}))
+    run("photo_report.py", tmp_path / "picks.json", "--photos", tmp_path, "--estimate", tmp_path / "e.json", "--out", tmp_path)
+    import pdfplumber
+    with pdfplumber.open(tmp_path / "Doe - Photo Report.pdf") as doc:
+        assert "2/3/2020" in doc.pages[0].extract_text() or "February 3, 2020" in doc.pages[0].extract_text()

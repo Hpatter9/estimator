@@ -223,6 +223,8 @@ def render_itemized(job, company, path):
     sub = " · ".join(v for v in (d.get("estimate_number"), when) if v)
 
     def area_of(s):
+        if job.units and (s.get("area") or s.get("option")):
+            return s.get("area") or s["option"]         # a unit's own General Conditions count in that unit's total
         if any(w in s["name"].lower() for w in ("general conditions", "labor minimum")):
             return WHOLE
         return s.get("area") or default_area or "Rooms"
@@ -396,7 +398,7 @@ def render_itemized(job, company, path):
         return out
 
     for a, secs in parts.items():
-        sketch = sketches.get(a.strip().lower()) or (list(sketches.values())[0] if len(sketches) == 1 and a != WHOLE else None)
+        sketch = sketches.get(a.strip().lower()) or (sketches.get(default_area.strip().lower()) if a != WHOLE else None) or (list(sketches.values())[0] if len(sketches) == 1 and a != WHOLE else None)
         if a == WHOLE:
             story.append(CondPageBreak(3 * inch))
             story.append(Spacer(1, 6))

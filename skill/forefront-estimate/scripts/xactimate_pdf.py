@@ -2,7 +2,7 @@
 
 Pages, in order (matching a real Forefront Xactimate export):
   1-2   Cover: letterhead, client / estimator block, price list, Total Estimate, deposit line, policy wording
-  3+    Line items: "<ESTIMATE>" / "Source - DocuSketchConverter", General Conditions, then each level
+  3+    Line items: "<ESTIMATE>" / where the sizes came from, General Conditions, then each level
         ("1st Floor") with every room: dimension block, then items grouped under italic sub-headings
         (Drywall, Paint, Baseboard, Snaplock Laminate, Carpet, Doors and Casing, Cleaning ...),
         "Totals: <room>", "Total: <level>", Labor Minimums Applied, "Line Item Totals: <ESTIMATE>"
@@ -359,7 +359,9 @@ def render_xactimate(job, company: dict, path: Path):
     oh_pct = float(d.get("overhead_pct", company.get("overhead_pct", 10)))
     pr_pct = float(d.get("profit_pct", company.get("profit_pct", 10)))
     rooms = {r["name"].lower(): r for r in d.get("rooms", []) if r.get("name")}
-    source = x.get("source_area", "Source - DocuSketchConverter")
+    source = (d.get("xactimate") or {}).get("source_area") or x.get("source_area", "Source - DocuSketchConverter")
+    if not (d.get("xactimate") or {}).get("source_area") and any("room-scan" in str(s.get("image")) for s in d.get("sketches") or []):
+        source = "Source - Room Scan"           # measured with the phone, not DocuSketch
 
     # ---- numbers: the base scope (every unit, on a bid split by unit). Optional add-ons are listed after the total.
     counted = [s for s in job.sections if job.units or not s.get("option")]
@@ -408,7 +410,7 @@ def render_xactimate(job, company: dict, path: Path):
               ("Labor Efficiency:", x.get("labor_efficiency", ""), "", ""), ("Estimate:", est, "", "")]),
         Spacer(1, 14),
         Paragraph(f"<b>Total Estimate: {n2(grand)}</b>", P),
-        Paragraph(x.get("deposit_html", ""), P),
+        *([Paragraph(x["deposit_html"], P)] if x.get("deposit_html") and d.get("payment_schedule") is not False else []),
     ]
     story += [Paragraph(t, P) for t in x.get("cover_paragraphs", [])]
 
@@ -448,7 +450,8 @@ def render_xactimate(job, company: dict, path: Path):
                     styles += [("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)), ("NOSPLIT", (0, len(rows) - 2), (-1, len(rows) - 1))]
         return rows, styles, tax, op, tot
 
-    gc = [s for s in counted if "general conditions" in s["name"].lower()]
+    # On one bid split by unit, a unit's own General Conditions stay with it, so the units add up to what each one owes.
+    gc = [s for s in counted if "general conditions" in s["name"].lower() and not (job.units and s.get("area"))]
     room_secs = [s for s in counted if s not in gc]
     default_area = d.get("level") or x.get("default_level", "1st Floor")
     areas = OrderedDict()

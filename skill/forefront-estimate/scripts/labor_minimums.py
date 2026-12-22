@@ -21,13 +21,17 @@ Anything else (most drywall, baseboard and flooring lines when there is no trade
   - all of it together is five times the minimum or more, in a trade where labor is never a small part (MOSTLY_LABOR):
     taken as fine, and said so;
   - in between: can't be worked out.
-Give those lines a "material" and run it again.
+Give those lines a "material" and run it again. For the common ones (batts, drywall, MDF base) it prints an approximate
+cost and what the answer would be with it: a starting point, not a price on file.
 
-Rules (SKILL.md, "Labor minimums"): one per trade, minimum less the labor already there. Every unit of a bid split by unit
+Rules (references/pricing.md, "Labor minimums"): one per trade, minimum less the labor already there. Every unit of a bid split by unit
 counts together. Options are checked apart from the base, and only for a trade the base doesn't have. The line goes in the
 room with the most of that trade's work. Insulation isn't on the list, so its minimum comes from Forefront's history.
 Painting, cleaning, contents, demolition and doors have no minimum. Light fixtures count as electrical, laminate as wood
-floor covering (a T-molding or reducer goes with the floor on the job: same crew), bath accessories and mirrors as finish hardware.
+floor covering, bath accessories and mirrors as finish hardware. The flooring crew does its own small things, so with new floor
+on the job these count with it and owe no minimum of their own: T-moldings and reducers, a vapor barrier, light grinding of the
+slab, and cement board under floor tile (in a room with floor tile and no wall tile). A trade that only tears out is demolition.
+"minimum_ok": {"Electrical": "why"} in estimate.json leaves a trade's minimum off on purpose, and the reason is printed here.
 """
 from __future__ import annotations
 
@@ -59,8 +63,28 @@ LABOR_ONLY = re.compile(r"(detach (&|and) (reset|relay)|remove (&|and) reset|- (
 PARTS = {"angle stop valve": "PLMSTOP", "plumbing fixture supply line": "PLMFCG2"}
 
 
+CEMENT_BOARD = re.compile(r"cement board|backer ?board", re.I)
 MOSTLY_LABOR = {"Drywall", "Finish Carpentry", "Framing", "Insulation", "Carpet", "Vinyl Floor Covering", "Wood Floor Covering",
                 "Tile Floor Covering", "Tile / Marble"}
+
+
+# These trades' tear-out is demolition: with nothing going back there is no crew to owe a minimum to.
+DEMO_IF_ONLY_REMOVED = {t for t in TRADE.values() if "Floor Covering" in t} | {"Drywall", "Carpet", "Finish Carpentry", "Insulation", "Tile / Marble", "Cabinetry"}
+TAKEN_OUT = re.compile(r"^(remove|tear ?out|demo(lish)?)\b(?!.* (&|and) (reset|replace))", re.I)
+FLOOR_CREW = re.compile(GOES_WITH_THE_FLOOR.pattern + r"|vapor barrier|concrete grinding|grind.*(concrete|slab)", re.I)
+IS_FLOOR = lambda t: "Floor Covering" in t or t == "Carpet"
+# Usual material cost per unit, for when nothing on file has the split. Approximate: printed as a suggestion, never used by itself.
+USUAL = [(re.compile(p, re.I), u, m) for p, u, m in [
+    (r"^(r&r )?batt insulation.*\br-?1[135]\b", "SF", 0.55), (r"^fill holes created", "EA", 0.05), (r"^mask per square foot", "SF", 0.05),
+    (r"^mask wall|^mask and prep", "LF", 0.15), (r"^texture drywall - machine", "SF", 0.08), (r"^tape joint for new", "LF", 0.40), (r"drywall per lf - up to 2'", "LF", 1.60), (r"drywall per lf - up to 4'", "LF", 2.90),
+    (r"^(r&r )?5/8\".*(drywall|gypsum)", "SF", 0.75), (r"^(r&r )?1/2\".*(drywall|gypsum)", "SF", 0.65),
+    (r"^(r&r )?baseboard - [345].*(mdf|paint)|^(r&r )?baseboard - [345] ?(1/[24])?\"$", "LF", 1.25)]]
+
+
+def usual(i: dict) -> float | None:
+    """The approximate material cost of a common line; None for the rest."""
+    unit, price = str(i.get("unit") or "").upper(), float(i.get("unit_price") or 0)
+    return next((m for rx, u, m in USUAL if u == unit and m < price and rx.search(i["description"].strip())), None)
 
 
 def is_minimum(desc: str) -> bool:
@@ -166,14 +190,19 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
     groups = OrderedDict()
     floors = {}
     for i in (i for s in data["sections"] for i in s.get("items") or []):
-        if "Floor Covering" in (t := trade_of(i)) and not GOES_WITH_THE_FLOOR.search(i["description"]) and not is_minimum(i["description"]):
+        if IS_FLOOR(t := trade_of(i)) and not FLOOR_CREW.search(i["description"]) and not is_minimum(i["description"]) and not TAKEN_OUT.search(i["description"]):
             floors[t] = floors.get(t, 0) + ext(i)
     for s in data["sections"]:
         o = "" if data.get("units") else s.get("option") or ""
+        new = [i for i in s.get("items") or [] if not TAKEN_OUT.search(i["description"])]
+        under_tile = any(trade_of(i) == "Tile Floor Covering" for i in new) and not any(
+            trade_of(i) == "Tile / Marble" and not CEMENT_BOARD.search(i["description"]) for i in new)
         for i in s.get("items") or []:
             t = trade_of(i)
-            if floors and "Floor Covering" in t and GOES_WITH_THE_FLOOR.search(i["description"]):
+            if floors and FLOOR_CREW.search(i["description"]) and (IS_FLOOR(t) or t == "Miscellaneous Concrete") and not is_minimum(i["description"]):
                 t = max(floors, key=floors.get)
+            elif under_tile and t == "Tile / Marble" and not is_minimum(i["description"]):
+                t = "Tile Floor Covering"
             if t and (ext(i) or is_minimum(i["description"])):
                 groups.setdefault(o, OrderedDict()).setdefault(t, []).append((s["name"], i))
     out = []
@@ -185,10 +214,13 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
             have = r2(sum(ext(i) for _, i in lines if is_minimum(i["description"])))
             has_one = any(is_minimum(i["description"]) for _, i in lines)
             low = high = 0.0
-            need, by_room = [], OrderedDict()
+            need, by_room, guess = [], OrderedDict(), 0.0       # guess: the labor with the usual material costs; None when one has none
             for room, i in work:
                 e, m = ext(i), material(i, plist)
                 lab = None if m is None else r2(e - r2(float(i["quantity"]) * m))
+                if guess is not None:
+                    about = usual(i) if lab is None else None
+                    guess = guess + lab if lab is not None else None if about is None else guess + r2(e - r2(float(i["quantity"]) * about))
                 low, high = low + (lab or 0), high + (e if lab is None else lab)
                 by_room[room] = by_room.get(room, 0) + (e if lab is None else lab)
                 if lab is None and i["description"] not in need:
@@ -199,12 +231,19 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
                  "source": source, "line_total": have if has_one else None, "short": None, "need": need, "line": None,
                  "room": max(by_room, key=by_room.get) if by_room else lines[0][0],
                  "customer_trade": next((i.get("trade") for _, i in work if i.get("trade")), "")}
+            r["about"] = r2(guess) if need and guess is not None else None
+            r["usual"] = {i["description"]: usual(i) for _, i in work if i["description"] in need and usual(i) is not None}
+            r["left_off"] = next((str(v) for k, v in (data.get("minimum_ok") or {}).items() if k.strip().lower() == t.lower()), "")
             r["idle"], r["lines"] = not work, sum(is_minimum(i["description"]) for _, i in lines)
             if amount is None:
                 r["status"] = "no minimum"
             elif has_one:
                 r["status"] = "has one"
                 r["short"] = max(0.0, r2(amount - low)) if not need else None
+            elif t in DEMO_IF_ONLY_REMOVED and all(TAKEN_OUT.search(i["description"]) for _, i in work):
+                r["status"] = "tear-out only"
+            elif r["left_off"]:
+                r["status"] = "left off"
             elif low >= amount:
                 r["status"] = "ok"
             elif not need:
@@ -225,6 +264,15 @@ def converted(data: dict) -> bool:
     return bool(items) and sum(i.get("price_source") == "xactimate" for i in items) > len(items) / 2
 
 
+def hints(r: dict) -> list[str]:
+    """The lines that need a "material", with the usual cost where there is one, and what the answer would be with it."""
+    out = [f"    {d}" + (f"   (usually about {r['usual'][d]:.2f} per unit)" if d in r["usual"] else "") for d in r["need"]]
+    if r["about"] is not None and r["minimum"] is not None:
+        gap = r2(r["minimum"] - r["about"])
+        out.append(f"    With those costs the labor is about {money(r['about'])}: " + (f"short by about {money(gap)}." if gap > 0 else "it reaches the minimum, add none."))
+    return out
+
+
 def report(rows: list[dict]) -> list[str]:
     out = []
     for r in rows:
@@ -243,6 +291,10 @@ def report(rows: list[dict]) -> list[str]:
             out.append(f"{head}. Not worked out line by line, but there is enough work here that it surely reaches it: add none.")
         elif s == "no minimum":
             out.append(f"{head}. " + ("It isn't on the job's price list: add none." if listed else "CAN'T BE CHECKED: that price list isn't loaded here."))
+        elif s == "tear-out only":
+            out.append(f"{r['trade']}{where}: only tear-out here and nothing goes back, so it is demolition: add none.")
+        elif s == "left off":
+            out.append(f"{head}. Left off on purpose: {r['left_off']}")
         elif s == "has one":
             out.append(f"{head}. There is no {r['trade'].lower()} work on the estimate, so check why its line at {money(r['line_total'])} is there." if r["idle"]
                        else f"{head}. The estimate has a line at {money(r['line_total'])}"
@@ -253,10 +305,10 @@ def report(rows: list[dict]) -> list[str]:
         elif s == "short":
             out += [f"{head}. SHORT for certain (all of its price together is under the minimum), by at least "
                     f"{money(r2(r['minimum'] - r['labor_high']))}. The line goes in {r['room']}. For the amount, put \"material\" (cost per unit) on:"]
-            out += [f"    {d}" for d in r["need"]]
+            out += hints(r)
         else:
             out += [f"{head}. CAN'T BE WORKED OUT: no labor / material split on file for these. Put \"material\" (cost per unit) on them:"]
-            out += [f"    {d}" for d in r["need"]]
+            out += hints(r)
     return out
 
 

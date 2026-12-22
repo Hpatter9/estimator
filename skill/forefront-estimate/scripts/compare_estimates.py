@@ -19,7 +19,7 @@ The lists it prints, and saves with --out:
     ours_to_check         gaps inside our own estimate
     price_month           differences that come only from another month's price list: one number, don't argue it
     op                    their overhead and profit, and the lines without it
-    not_reconstruction    mitigation, contents and abatement money, left out of the comparison
+    not_reconstruction    mitigation, contents and abatement money, left out of the comparison (theirs; ours is not_reconstruction_ours)
 
 It compares words and numbers only. Every line is still a question to check against photos, notes and the homeowner.
 """
@@ -133,6 +133,7 @@ KINDS = [(k, re.compile(p)) for k, p in [
     ("shelving", r"shelving"),
 ]]
 PAINT = re.compile(r"^paint ")
+MASKING = {"mask wall", "mask and prep for paint"}
 SURFACES = {"paint walls", "paint ceiling", "paint walls and ceiling"}
 FLOORS = {"tile", "vinyl floor", "laminate floor", "wood floor", "carpet"}
 # Removed for good, or the removal is the whole job.
@@ -145,6 +146,8 @@ NOT_RECON = [("mitigation", re.compile(r"mitigation|water extract|remediation|de
                                        r"bag for disposal|negative air|moisture (meter|check|test|map|content|reading|inspect|monitor)|\bcat(egory)? ?[23]\b", re.I)),
              ("contents", re.compile(r"pack ?-?out|storage vault|contents? (inventory|storage)|pack and move", re.I)),
              ("abatement", re.compile(r"abatement|asbestos|lead (test|paint removal)", re.I))]
+# "Fill holes - drying - drywall" puts the wall back: it is the repair, whatever made the hole.
+PUTS_BACK = re.compile(r"^(r&r )?(fill|patch|repair|replace|tape|texture|paint|seal)\b(?!.*(mitigation|anti-?microbial|equipment))", re.I)
 # What carriers usually answer, so the reason is ready or the line is left out. A warning, not a rule.
 PUSHBACK = {
     "final cleaning": "often refused as not owed: say what the repair leaves behind in this room",
@@ -270,7 +273,7 @@ def lines_of(d: dict) -> list[dict]:
                         "note": i.get("note") or "", "coats": coats(i["description"]),
                         "per_estimate": "PER ESTIMATE" in (i.get("note") or ""), "ext": ext,
                         "unpaid": q > 0 and not total,
-                        "other": next((k for k, pat in NOT_RECON if pat.search(words)), "")})
+                        "other": "" if PUTS_BACK.search(i["description"]) else next((k for k, pat in NOT_RECON if pat.search(words)), "")})
     return out
 
 
@@ -348,6 +351,12 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
         if all(kinds) and kinds[0] != kinds[1] and "paint walls and ceiling" in kinds[0] | kinds[1]:
             for l in paint[0] + paint[1]:
                 l["kind"] = "paint walls and ceiling"
+        # Masking the walls by the foot, or masking and prepping them to paint: one job under two names, when each side has only one of them.
+        mask = [[l for l in ls if l["room"] == room and l["kind"] in MASKING] for ls in (recon_a, recon_b)]
+        kinds = [{l["kind"] for l in ls} for ls in mask]
+        if all(len(k) == 1 for k in kinds) and kinds[0] != kinds[1]:
+            for l in mask[0] + mask[1]:
+                l["kind"] = "mask wall"
     A, B = group(recon_a), group(recon_b)
     cotality = "Cotality" in str(b.get("kind") or "")
     lists = {str(d.get("price_list") or "").upper() for d in (a, b)}
@@ -485,7 +494,7 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
         out["ours_to_check"].append(row)
     out["own_prices"] = disagreements(recon_b, B) if not cotality else steps_missing(B)
     out["own_prices"] += pad_and_carpet(B)
-    out["ours_to_check"] += pad_and_carpet(A) + unmeasured(a, recon_a)
+    out["ours_to_check"] += pad_and_carpet(A) + unmeasured(a, recon_a) + more_than_came_out(A, B)
 
     spent = lambda ls: round(sum(l["total"] for l in ls), 2)
     return {
@@ -499,6 +508,8 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
         "op": overhead(a, b, recon_b),
         "not_reconstruction": [{"what": l["other"], "line": l["line"], "room": l["their_room"], "description": l["description"], "total": l["total"]}
                                for l in apart if l["total"]],
+        "not_reconstruction_ours": [{"what": l["other"], "line": l["line"], "room": l["room"], "description": l["description"], "total": l["total"]}
+                                    for l in ours if l["other"] and l["total"]],
         "warnings": markets(a, b) + names_wrong(aliases or {}, names(ours), names_b) + twice(b) + warnings(recon_a, recon_b, cotality),
     }
 
@@ -534,6 +545,20 @@ def not_put_back(side: dict, mitigation: list[dict], ours: dict | None, missing:
             out.append({"room": l["their_room"], "what": l["kind"], "lines": [l["line"]], "removed": f"{qty(l['quantity'])} {l['unit']}",
                         "ask": [m for m in missing if m["kind"] == l["kind"]],
                         "why": f"mitigation line {l['line']} removed {qty(l['quantity'])} {l['unit']} of it and nothing in the repair puts it back"})
+    return out
+
+
+def more_than_came_out(A: dict, B: dict) -> list[dict]:
+    """We put back clearly more hard floor than they took out: our size may still have the tub, vanity or cabinets in it."""
+    out = []
+    for g in A.values():
+        if g["kind"] in ("tile", "cement board", "vinyl floor", "laminate floor", "wood floor") and "install" in g["does"] and g["unit"] == "SF":
+            theirs = [t for t in B.values() if t["room"] == g["room"] and t["kind"] == g["kind"] and "remove" in t["does"] and t["unit"] == "SF"]
+            took = round(sum(t["quantity"] for t in theirs), 2)
+            if theirs and 0 < took < g["quantity"] * 0.85:
+                out.append({"room": g["room"], "what": g["kind"], "lines": g["lines"],
+                            "why": f"we put back {qty(g['quantity'])} SF and they took out {qty(took)} SF (line {', '.join(str(n) for t in theirs for n in t['lines'])}). "
+                                   f"Check whether ours still has the tub, vanity or cabinets in it; if so use {qty(took)} SF"})
     return out
 
 
@@ -721,6 +746,8 @@ def show(c: dict) -> str:
     L.append(f"O&P: ours {op['ours_pct']:g}%, theirs {op['theirs_pct']:g}%."
              + ("" if not op["worth"] else f" {'No line has it' if op['lines_without'] == 'all' else 'Lines without it: ' + ', '.join(map(str, op['lines_without']))}: "
                 f"{money(op['worth'])} at our rate on {money(op['base_without'])}. Their scope has {op['kinds_of_work']} kinds of work; only argue O&P when several trades are left in it."))
+    if n := c["not_reconstruction_ours"]:
+        L.append("LEFT OUT OF OURS, not reconstruction: " + "; ".join(f"{x['room']}: {x['description']} {money(x['total'])}" for x in n) + ". Tell Hunter if one of these is the repair.")
     if n := c["not_reconstruction"]:
         by2: dict = defaultdict(float)
         for x in n:

@@ -11,6 +11,7 @@ and ask.
 - It gives ceiling height, floor SF, wall SF (openings out), floor perimeter LF (doorways out: the baseboard run),
   ceiling perimeter LF, doors, windows and the fixtures it saw. Use them as they are. The heights are measured, so no 8'
   assumption. A height the user gives: `--height "Kitchen=9"`.
+- The floor perimeter still runs behind base cabinets, the vanity, the tub and the shower. Take those runs off for baseboard.
 - **Lines marked "!" under "CHECK THESE SIZES"** are the scanner's own warnings (rooms that overlap, a size it isn't sure
   of). Settle each from the plan or the photos, or ask, before you use that room.
 - A big room scanned in parts is already put together, with the overlap counted once. Curved walls are along the curve;

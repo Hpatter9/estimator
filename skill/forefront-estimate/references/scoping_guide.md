@@ -5,7 +5,7 @@ and the customer documents are built from them. "(Hunter)" marks a rule he gave 
 
 Contents: quantities, reset or replace, framing, insulation, drywall, texture and paint, flooring, hardwood, cove
 base, tile and wet walls, paneling and FRP, cabinets and vanities, plumbing, electrical, doors and trim, appliances,
-garage, general conditions, insurance scope, what not to add.
+fire and smoke, garage, general conditions, insurance scope, what not to add.
 
 ## Quantities
 
@@ -71,7 +71,7 @@ mismatch before pricing. The drying log and moisture files give hole counts and 
   covers their whole extracted area.
 - **Tack strip** stays down when they lift carpet, unless the invoice or a photo shows it pulled.
 - Don't state something hidden as fact ("subfloor saturated") unless a photo, a reading or a note shows it. A wet
-  floating floor doesn't prove wet underlayment. If it is one of your questions, leave the line out until answered.
+  floating floor doesn't prove wet underlayment. Nothing shows it: leave the line out and ask, with its rough price.
 
 ## Framing
 
@@ -104,8 +104,10 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 - **Layers**: ask how many layers a ceiling has, condos especially. Drywall SF = opening x layers in every room with
   that ceiling. Insulation and texture stay at the opening size.
 - **Drying holes (Hunter)**: count the holes mitigation drilled, from the invoice or the photos, and price "Fill holes
-  created by wall cavity drying" (EA) per room. A hole nothing will cover (a closet with no base) gets a drywall patch
-  and paint instead. On an owner-paid job, taller baseboard that covers the holes is the cheaper way; say so.
+  created by wall cavity drying" (EA) per room, whether or not the baseboard will cover them, then prime the fills ("Seal the
+  surface area w/PVA primer - one coat", 1 SF a hole) and one coat on that whole wall, corner to corner. A torn or
+  larger hole gets a drywall patch instead. On an owner-paid job, taller baseboard that covers the holes is the cheaper
+  way; say so.
 - **Before demolition**, assume 2' flood cuts (Hunter) and mark the estimate preliminary.
 - **High work**: stairwells, two-storey walls and vaults get "Additional cost for high wall or ceiling - 11' to 14' high"
   or "- over 14' to 20'" on the affected SF (Hunter had to ask for it on one job, so add it without being told). It covers
@@ -144,7 +146,8 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 - **On a claim, when the photos show the same floor running through a doorway with no seam or strip**, ask Hunter whether
   to carry it into that room. One carrier paid for it once the photos showed the doorway from both sides.
 - **Carpet includes the stairs it runs onto** so it matches: tear-out, carpet, pad and a step charge per step
-  (waterfall or tucked, as in the photos). Hunter says insurance usually won't go up the stairs, so on a claim where only
+  (waterfall or tucked, as in the photos). Stair carpet SF = width x (rise + run) x steps, plus landings, x 1.15; pad the
+  same without the waste. Hunter says insurance usually won't go up the stairs, so on a claim where only
   a step or two got wet, ask him: the whole run, or only the wet steps.
 - **If the carrier has already limited carpet to the damaged area**, put that area in the base and offer the matching
   rest as a priced option with a note saying why.
@@ -153,8 +156,8 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 - **Edges on the first draft**: a transition or reducer by opening width wherever the new or relaid floor meets another
   floor. At a step down (sunken entry, landing, stair) use "Stair nosing - for wood flooring" on every open edge, not a
   reducer, and name the matching nosing in the flooring selection; until the supplier quotes it, its extra cost is an estimate.
-- **The room's trim goes with it**: baseboard detach & reset and paint baseboard on the full perimeter (new baseboard
-  where it is gone or damaged), quarter round if it had it, a detach & reset for each baseboard heat cover, and final
+- **The room's trim goes with it**, when a photo, note or the plan shows it (else ask): baseboard detach & reset and paint
+  baseboard on the full perimeter (new baseboard where it is gone or damaged), quarter round if it had it, a detach & reset for each baseboard heat cover, and final
   cleaning in every room worked in.
 - **Tack strip**: new carpet already includes it, so never add "Tackless strip - per LF" beside new carpet. Use it only
   when strip was really pulled and the existing carpet is being relaid ("Lay existing carpet").
@@ -169,7 +172,10 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 - Base = the lace-in area plus sand and refinish of all continuous hardwood to a real break. Rooms with their own
   separate, unaffected hardwood stay out. New hardwood where there was carpet is an option,
   not base scope.
-- Set the lace-in SF from the boards actually removed, in the room where they came out.
+- Set the lace-in SF from the boards actually removed, in the room where they came out. The lines: the new boards by the SF
+  (matching species, width and grade), "Add for lacing/weaving hardwood flooring - per LF" on the edges where new boards
+  meet old across the run (not along a wall), and "Lace in wood floors" (HR) only for hand work the LF item doesn't cover.
+  Never both for the same edge.
 - Check discontinued products before you scope a match.
 - **Every sand and refinish carries this list**, on the first draft:
   - "Additional coats of finish (per coat)" on the refinished SF (Hunter: a requirement)
@@ -177,7 +183,8 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
     painted where it exists
   - "Dust Containment", 8 HR per unit or work area, plus "Add for dustless floor sanding" on the refinished SF
   - wood delivery and acclimation when boards are laced in
-  - floor registers, appliances off the floor and back, contents moved and protected
+  - floor registers, appliances off the floor and back, contents moved and protected, each only when the plan, photos or
+    notes show it is there. Not shown: ask, with the price of one
 - When an adjuster wants one dropped, answer with `nwfa_guidelines.md`.
 
 ## Cove base pulled for drying (commercial rubber or vinyl)
@@ -234,7 +241,8 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 ## Electrical
 
 - Never "Electrician - per hour". Write the devices in the room: "Outlet or switch - Detach & reset" and "Outlet or
-  switch cover" per device in rebuilt walls, "Detach & Reset Light fixture" per fixture, smoke/CO detectors, fan covers.
+  switch cover" per device in rebuilt walls (covers only where one is missing or broken; the reset puts the old one back), "Detach & Reset Light fixture" per fixture, smoke/CO detectors, fan covers. A
+  light that is already down and saved is "Install Light fixture".
 - In a 1960s or 70s building ask about aluminum wiring and GFCI locations before you price new devices.
 
 ## Doors and trim
@@ -250,6 +258,16 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 
 Each appliance on the affected floor or wall gets one detach & reset. Check the same one isn't listed twice.
 
+## Fire and smoke
+
+- Start from what mitigation cleaned, sealed or removed, room by room, and price only what is left. Don't clean again what
+  they billed. If the papers don't say, ask.
+- Smoke-stained drywall that stays: a stain sealer coat, then two finish coats, on the whole continuous surface.
+- Open framing or subfloor with odor: the "Seal ..." odor-control item on the SF that is open, before insulation and drywall.
+- Look for and price or ask about each: ducts and registers, insulation that holds smoke, wiring that got hot (an
+  electrician's look, not our guess), cabinets and appliances, contents, board-up or a temporary door still in place.
+- High stairwell or vault walls get the high-work line (see "Drywall").
+
 ## Garage ceilings
 
 5/8" drywall, batt insulation (R-30 unless told otherwise) even when the original was blown in, tape joint at the
@@ -263,7 +281,8 @@ SF. Leave the overhead door and track in place unless told otherwise, and ask.
 - **No supervision or project management hours on residential jobs, whatever their size (Hunter).** Only on commercial
   jobs (an HOA's common areas, a commercial building), and only when the schedule is long enough. On a revision, take
   old ones out.
-- **Masking and floor protection go in the room they protect**, never here.
+- **Masking and floor protection go in the room they protect**, never here. One covering per floor: protection over a floor
+  that stays, or "mask per SF for drywall work", not both. None on a bare slab or a floor that is coming out.
 - **Heat or freeze protection that stays during the work (Hunter)**: its own temporary heat line. Ask how long. Past a
   couple of weeks use a reduced monthly rate, not a daily one, and mark the rate estimated.
 - **An open business**: ask "during or after hours?" (other_paths.md).
@@ -286,6 +305,8 @@ SF. Leave the overhead door and track in place unless told otherwise, and ask.
 
 - Look for the cheaper method that still does the job and hides nothing, and name it (Hunter): plywood patch under a
   cabinet or range, batts for a small opening, reset instead of replace, tile or paint the owner buys with the SF to buy.
+- **Extra work an owner asks for is priced finished**: hang a door or move an outlet and the patch, texture and paint are
+  in the price, or the line says what isn't. Its own section with `option` set, `--only estimate`, and ask when the size isn't known.
 - Put a small item the repair needs to look finished (roughly under $200) in the base, not in an option.
 - No negative credit lines. Fold a small extra into the related line and say so in its description. Never on a carrier's
   estimate.

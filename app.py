@@ -1,7 +1,7 @@
 """Web app:  streamlit run app.py
 
 1. Library      - upload past Xactimate estimates and your customer Estimates / Agreements
-2. New estimate - notes + DocuSketch ESX + photos -> draft
+2. New estimate - notes + floor plan + photos -> draft
    Convert      - or start from an existing Xactimate PDF
 3. Review       - edit line items, trades, quantities and prices
 4. Export       - Reconstruction Estimate, Reconstruction Agreement, Xactimate-style PDF, Excel
@@ -29,7 +29,7 @@ from estimator import ai  # noqa: E402
 
 if not ai.api_key():
     st.info("Add your Anthropic API key in **Settings** to draft estimates and write customer scopes. "
-            "Importing Xactimate PDFs and reading DocuSketch ESX files work without it.")
+            "Importing Xactimate PDFs and reading room sizes from a CSV or JSON work without it.")
 
 
 def save_upload(f) -> Path:
@@ -96,7 +96,7 @@ with tab_new:
     claim = c3.text_input("Claim #")
     notes = st.text_area("Job notes", height=200,
                          placeholder="Cat 2 water loss from dishwasher supply line. Kitchen + hallway. 2ft flood cut...")
-    sketch = st.file_uploader("DocuSketch files (the .ESX from the job folder; PDF or CSV also work)",
+    sketch = st.file_uploader("Room sizes (DocuSketch floor plan PDF, CSV or room JSON; today's .ESX files are encrypted and can't be read)",
                               accept_multiple_files=True,
                               type=["pdf", "csv", "xlsx", "esx", "zip", "json"])
     if sketch and st.button("Read rooms"):

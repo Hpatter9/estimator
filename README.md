@@ -1,14 +1,14 @@
 # Estimator
 
-Drafts new reconstruction estimates from **your past Xactimate estimates**, your **job notes**, and the
-**DocuSketch ESX** for the project. Then it writes them up as your **Reconstruction Estimate** and
+Drafts new reconstruction estimates from **your past Xactimate estimates**, your **job notes**, and the project's
+**room measurements** (a Keystone room scan, or DocuSketch's floor plans). Then it writes them up as your **Reconstruction Estimate** and
 **Reconstruction Agreement**, an Xactimate-style PDF, or Excel.
 
 ```
 Xactimate PDFs ─────────► library: line items + the prices you've charged
 Reconstruction Estimates/Agreements ─► style examples: how you word things for customers
                                 │
-notes + DocuSketch .ESX + photos ─► Claude scopes line items & quantities ─► prices from your history
+notes + room sizes + photos ─► Claude scopes line items & quantities ─► prices from your history
                                                                          │
                                          Claude groups into trades + writes customer bullets
                                                                          │
@@ -19,8 +19,11 @@ notes + DocuSketch .ESX + photos ─► Claude scopes line items & quantities �
 
 `skill/forefront-estimate/` is a Claude skill: upload it once and anyone on your Claude account (or your
 team, on Team/Enterprise plans) can write estimates from claude.ai or the Claude phone app. Drop in the
-DocuSketch .ESX, notes and a zip of photos, or an Xactimate PDF, and Claude produces the Reconstruction
-Estimate, Agreement and Xactimate-style PDFs. It doesn't need an API key, and nothing needs to be installed.
+room scan (`room-scan-....json` and its picture) or DocuSketch's floor plan pictures or PDF, notes and a zip of
+photos, or an Xactimate PDF, and Claude produces the Reconstruction Estimate, Agreement, Itemized Estimate and
+Xactimate-style PDFs. It can also compare your estimate with a carrier's and write the supplement. It doesn't need an API key, and nothing needs to be installed.
+
+DocuSketch's **.ESX files are encrypted and can't be read**, so nothing here asks for one.
 
 The skill prices from **your price book**: every line item from your past Xactimates with the prices you
 charged (no customer names or addresses). To refresh it after importing more estimates on this PC:
@@ -82,15 +85,14 @@ each job. New customer documents use the median of those jobs, unless you set `m
 ## 2a. New job: notes + DocuSketch
 
 ```bash
-py -m estimator new --notes notes.txt --sketch "5517849v2.ESX" --height "Kitchen=10" `
+py -m estimator new --notes notes.txt --sketch "floor plan.pdf" `
     --customer "Jane Doe" --address "123 Main St, Denver, CO 80211"
 ```
 
-The `.ESX` from the DocuSketch folder is read directly: rooms, wall SF (minus doors and windows),
-floor SF, and floor perimeter (minus doorways), using the same math Xactimate uses. Checked against a
-finished Xactimate: floor SF and perimeter match exactly, and wall SF is within 1%. DocuSketch exports
-every room with an 8' ceiling, so give real heights with `--height "Kitchen=10"` (repeatable) or
-`--default-height 8.75`, or set them in the room table in the web app. If your
+`--sketch` takes DocuSketch's floor plan PDF (read by Claude), a CSV or Excel sheet of rooms, or a JSON list of
+rooms. Check the sizes in the room table before you price. DocuSketch draws every room with an 8' ceiling, so
+correct the heights there, or with `--height "Kitchen=10"` (repeatable) or `--default-height 8.75`. Only old,
+unencrypted `.ESX` files can still be read; today's can't. If your
 notes say something is optional or priced separately (e.g. "pantry as optional add-on"), it goes into
 its own optional section with its own total and billing row.
 

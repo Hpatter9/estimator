@@ -15,6 +15,9 @@ differ. **Ask Hunter what the HOA covers on this job. Don't assume.**
   estimate.json per payer, each in its own folder with its own `customer` and `file_name`. Price, check and render each
   one, and run the labor minimums on each. Last, put the two lists side by side: every line of the full repair is on
   exactly one of them.
+- **One payer for two units** (one association, one claim) is one estimate: `"units": true`, each unit its own `option` and
+  `area`, `"file_name": "<Property> - Units 204 and 104"`. Ask before splitting it.
+- Don't write what the HOA or an owner covers, or that someone must move out, as a fact until Hunter or a document says so.
 - Name the files by property and unit: `"file_name": "<Property> - Unit <number>"`.
 - **More than one loss or payer**: keep the split in your working file by tagging each line, but ask what the adjuster wants
   before sending. One scope by room is the usual answer. No line note says which loss or who else pays.

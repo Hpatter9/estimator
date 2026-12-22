@@ -512,3 +512,77 @@ def test_versions_keep_the_line_that_did_not_change():
     b["sections"][0]["items"] = [outlet(3)]
     c = cv.compare(a, b)
     assert [x["line"] for x in c["rooms"][0]["removed"]] == ["Outlet or switch - Detach & reset, 2 EA"] and not c["rooms"][0]["changed"]
+
+
+# ---------------------------------------------------------------- faults found by writing whole jobs with the skill
+
+def test_the_flooring_crews_small_things_owe_no_minimum_of_their_own():
+    small = [item("Vapor barrier - visqueen - 6mil", 144, .4, "Flooring"), item("Concrete grinding - Light", 30, 3, "Flooring", material=0)]
+    r = trades(with_items(*small))
+    assert not {t for t, _ in r} & {"Wood Floor Covering", "Miscellaneous Concrete"} and r[("Vinyl Floor Covering", "")]["labor_low"] >= 453 + 90
+    alone = lm.work_out(good(sections=[{"name": "Garage", "items": [small[1]]}]))
+    assert [x["trade"] for x in alone] == ["Miscellaneous Concrete"]        # with no floor going in it is the concrete crew
+
+
+def test_tear_out_alone_and_a_minimum_left_off_on_purpose():
+    r = trades(with_items(item("Remove Carpet", 100, .4, "Flooring")))
+    assert r[("Carpet", "")]["status"] == "tear-out only" and "Carpet is short" not in look(with_items(item("Remove Carpet", 100, .4, "Flooring")))
+    d = good(minimum_ok={"Electrical": "crew is there for the base job"})
+    d["sections"][0]["items"][3]["quantity"] = 1
+    r = trades(d)[("Electrical", "")]
+    assert r["status"] == "left off" and r["line"] is None and "Electrical" not in look(d)
+    assert "crew is there" in "\n".join(lm.report([r]))
+    assert "minimum_ok should be" in wrong(good(minimum_ok=["Electrical"]))
+
+
+def test_cement_board_under_floor_tile_is_one_crew():
+    tile, board = item("Tile floor covering", 40, 15, "Flooring", material=5), item("1/2\" Cement board", 40, 6, "Flooring", material=2)
+    r = trades(good(sections=[{"name": "Bath", "items": [tile, board]}]))
+    assert list(r) == [("Tile Floor Covering", "")] and r[("Tile Floor Covering", "")]["labor"] == 560
+    r = trades(good(sections=[{"name": "Bath", "items": [tile, board, item("Tile shower - 61 to 100 SF", 1, 900, "Tile", "EA", material=300)]}]))
+    assert ("Tile / Marble", "") in r
+
+
+def test_a_usual_cost_is_suggested_never_used():
+    r = trades(good())[("Drywall", "")]
+    said = "\n".join(lm.report([r]))
+    assert r["status"] == "unknown" and r["line"] is None and r["about"] == 499.2       # 48 LF at $12 less $1.60
+    assert "usually about 1.60" in said and "short by about $0.80" in said
+
+
+def test_loose_words_with_nothing_in_common_are_searched_one_by_one(capsys):
+    assert pl.main(["plank", "outlet"]) == 0
+    out = capsys.readouterr().out
+    assert "== plank" in out and "== outlet" in out and "Vinyl plank flooring" in out
+    assert pl._match("add for lacing/weaving", ["lace"]) == 1
+
+
+def test_no_payment_schedule_means_no_deposit_line_and_a_scan_says_so(tmp_path):
+    p, plain = build(tmp_path, good())
+    assert "deposit" in plain["Xactimate Estimate"].lower() and "DocuSketch" in plain["Xactimate Estimate"]
+    scan = tmp_path / "room-scan-1.png"
+    from PIL import Image
+    Image.new("RGB", (40, 40), "white").save(scan)
+    (tmp_path / "b").mkdir()
+    d = good(payment_schedule=False, sketches=[{"title": "Main", "image": str(scan)}])
+    p, plain = build(tmp_path / "b", d)
+    assert "deposit" not in plain["Xactimate Estimate"].lower() and "Source - Room Scan" in plain["Xactimate Estimate"]
+    d["trades"][0]["bullets"] = ["A 50% deposit is due before we start"]
+    assert "still talks about a deposit" in look(d) and '"carrier"' in look(d) and '"carrier"' not in look(good(carrier="Example Mutual"))
+
+
+def test_each_units_own_general_conditions_stay_in_its_total(tmp_path):
+    d = good(units=True, sections=[{"name": n, "option": f"Unit {u}", "area": f"Unit {u}", "items": [outlet(q)]}
+                                   for u, q in ((1, 10), (2, 20)) for n in ("General Conditions", "Kitchen")])
+    p, plain = build(tmp_path, d)
+    assert "Total: Unit 1 0.00 100.00 600.00" in plain["Xactimate Estimate"] and "Total: Unit 2 0.00 200.00 1,200.00" in plain["Xactimate Estimate"]
+    assert "Whole job" not in plain["Itemized Estimate"] and "Unit 1 $600.00" in plain["Itemized Estimate"]
+
+
+def test_part_of_a_measured_room_needs_no_size_of_its_own():
+    d = good()
+    d["sections"] += [{"name": "Kitchen - Two More Walls", "option": "Two more walls", "items": [outlet(12)]},
+                      {"name": "Unit 1 Debris", "items": [item("Haul debris - per pickup truck load", 1, 200, "Cleaning", "EA", source="estimated")]}]
+    assert "no measurements print" not in look(d)
+    d["sections"].append({"name": "Den", "items": [outlet(12)]})
+    assert "no measurements print for 'Den'" in look(d)

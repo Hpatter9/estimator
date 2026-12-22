@@ -3,6 +3,7 @@
 
     python price_lookup.py drywall 1/2              # items matching all the words
     python price_lookup.py "drywall per lf" "paint baseboard" "carpet pad"     # several searches in one call: quote each
+                                                    # loose words are one search; when nothing has them all, each is run alone
     python price_lookup.py "baseboard" --unit LF
     python price_lookup.py vanity --limit 40
     python price_lookup.py "toilet reset" "angle stop" --json     # to copy from without retyping
@@ -49,8 +50,11 @@ def _read(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+SAME = {"lace": ("lace", "lacing"), "lacing": ("lacing", "lace")}      # one job, two spellings on the lists
+
+
 def _match(text: str, words: list[str]) -> int:
-    return sum(1 for w in words if w in text)
+    return sum(1 for w in words if any(x in text for x in SAME.get(w, (w,))))
 
 
 def _same_minimum(text: str) -> str:
@@ -180,12 +184,21 @@ def main(argv=None) -> int:
     if a.plist and not a.components and a.plist not in (have := sorted({r["price_list"] for r in _read(LIST)})):
         print(f"NOTE: {a.plist} isn't loaded here, so only Forefront's history is shown. Loaded: {', '.join(have) or 'none'}.", file=sys.stderr)
     todo = searches(a.words)
+    if len(todo) == 1 and len(a.words) > 1 and not _any_whole(a, todo[0]):
+        if not a.json:
+            print(f"Nothing has all of these words: {' '.join(todo[0])}. Each one searched alone (quote the words that belong together):")
+        todo = [[w] for w in todo[0]]
     limit = a.limit or (25 if len(todo) == 1 else 12)
     try:
         return _run(a, todo, limit)
     except BrokenPipeError:                     # "| head" stopped reading
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 0
+
+
+def _any_whole(a, words: list[str]) -> bool:
+    """Is there an item with every one of these words?"""
+    return bool(components(words, a.unit, a.plist)) if a.components else Prices(a.plist).find(words, a.unit)[1]
 
 
 def _run(a, todo: list[list[str]], limit: int) -> int:
@@ -211,8 +224,7 @@ def _run(a, todo: list[list[str]], limit: int) -> int:
                 print(f"No items match {said!r}. Try fewer or different words (Xactimate wording, e.g. 'R&R', 'Detach & reset', 'drywall - hung').")
             else:
                 if not every:
-                    print("Nothing has all of these words; the nearest"
-                          + (" (single words count as one search: run them one at a time):" if len(a.words) > 1 and len(todo) == 1 else ":"))
+                    print("Nothing has all of these words; the nearest:")
                 prices.table(hits, limit if every else min(limit, 10))
         found += bool(hits)
     if a.json:

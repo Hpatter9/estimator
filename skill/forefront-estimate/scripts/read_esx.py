@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Room measurements from a DocuSketch .ESX file - no AI, no extra packages. (Generated from
+"""Room measurements from an OLD DocuSketch .ESX file. Today's are encrypted and can't be read: use read_scan.py or
+the floor plan pictures (references/measurements.md). (Generated from
 estimator/ingest/esx.py; edit that file and run `py -m estimator build-skill`, not this one.)
 
     python read_esx.py job.ESX                         # every room, 8' ceilings (DocuSketch default)
@@ -206,7 +207,12 @@ def main(argv=None) -> int:
     p.add_argument("--all", action="store_true", help="keep voids and tiny unnamed spaces")
     a = p.parse_args(argv)
 
-    rooms = read_esx(a.esx)
+    try:
+        rooms = read_esx(a.esx)
+    except (zipfile.BadZipFile, ValueError, ET.ParseError):
+        print(f"{a.esx.name} can't be read: DocuSketch's ESX files are encrypted now. Use the room scan (read_scan.py) or the floor plan "
+              "pictures; see references/measurements.md.", file=sys.stderr)
+        return 1
     if not a.all:
         rooms = clean(rooms)
     heights = {k.strip().lower(): float(v) for k, _, v in (h.partition("=") for h in a.height)}

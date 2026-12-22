@@ -132,6 +132,12 @@ def shape(d) -> list[str]:
             if k == "selections" and x.get("fields") is not None and not (isinstance(x["fields"], list) and all(
                     (isinstance(f, (list, tuple)) and len(f) == 2) or (isinstance(f, dict) and {"label", "value"} <= set(f)) for f in x["fields"])):
                 out.append(f"selections, {x.get('title', '?')}: fields should be a list of pairs: [[\"Brand\", \"...\"], [\"Color\", \"...\"]]")
+    for k in ("carrier", "project", "file_name"):
+        if isinstance(d.get(k), (dict, list)):
+            out.append(f"{k} should be plain text")
+    ok = d.get("minimum_ok")
+    if ok is not None and not (isinstance(ok, dict) and all(isinstance(v, str) and v.strip() for v in ok.values())):
+        out.append("minimum_ok should be {\"Electrical\": \"why its labor minimum is left off\"}")
     for k in ("accepted_options", "owner_doing", "owner_supplied"):
         if d.get(k) is not None and not isinstance(d[k], list):
             out.append(f"{k} should be a list")
@@ -247,10 +253,20 @@ def prices(d, lines, plist):
 
 # ---------------------------------------------------------------- quantities and rooms
 
-WHOLE = re.compile(r"general conditions|labor minimum|whole (job|house)|exterior|general|stair|misc", re.I)
+WHOLE = re.compile(r"general conditions|debris|\bsetup\b|dust control|labor minimum|whole (job|house)|exterior|general|stair|misc", re.I)
 FLOORISH = re.compile(r"^(r&r |remove |install )?(.*(flooring|floor covering|laminate|vinyl plank|carpet|underlayment|floor prep|final cleaning|vapor barrier|floor protection))", re.I)
 RUNS = re.compile(r"stud|lumber|wire|wiring|pipe|piping|duct|conduit|plate|track|furring|joist|rafter|cable|gutter|fenc", re.I)
 MORE = re.compile(r"includ|also|continu|closet|adjoin|\bhall|waste|stair|both|\ball |coat|x 1\.|\bsides?\b|total|shared|layer|plus|\+|ceil", re.I)
+
+
+def _own_room(d, s) -> bool:
+    """Should this section have its own measurements and its own place on the plan? Not whole-job lines, and not an option
+    for part of a room that is already measured ("Kitchen - Two More Walls")."""
+    if not s.get("items") or WHOLE.search(s["name"]):
+        return False
+    low = lambda x: str(x).strip().lower()
+    rooms = {low(r["name"]) for r in d.get("rooms") or []}
+    return not (s.get("option") and low(s["name"]) not in rooms and any(re.match(re.escape(r) + r"\b", low(s["name"])) for r in rooms if r))
 
 
 def quantities(d, lines):
@@ -286,7 +302,7 @@ def quantities(d, lines):
     if big:
         look.append(f"more than the room's size, with no note saying why: {_some(big, 5)}")
     if rooms:
-        names = OrderedDict((s["name"], 1) for s in d["sections"] if s.get("items") and not WHOLE.search(s["name"]))
+        names = OrderedDict((s["name"], 1) for s in d["sections"] if _own_room(d, s))
         lost = [n for n in names if n.strip().lower() not in rooms]
         if lost:
             used = {n.strip().lower() for n in names}
@@ -340,7 +356,7 @@ def pictures(d, folder):
         if s.get("rooms"):
             have = {k.strip().lower() for k in s["rooms"]}
             level = str(s.get("title") or "").strip().lower()
-            miss = [x["name"] for x in d["sections"] if x.get("items") and not WHOLE.search(x["name"]) and x["name"].strip().lower() not in have
+            miss = [x["name"] for x in d["sections"] if _own_room(d, x) and x["name"].strip().lower() not in have
                     and (len(d["sketches"]) == 1 or str(x.get("area") or d.get("level") or "").strip().lower() == level)]
             if miss:
                 look.append(f"no place on the {s.get('title') or 'floor'} plan (sketches[].rooms), so not shaded: {_some(miss)}")
@@ -411,6 +427,11 @@ def wording(raw, d):
         if h := _hits(re.compile(r"\b(mold|mould|moldy)\b(?! remediation)", re.I), texts(d)):
             look.append(f"\"mold\" is left out of documents to adjusters (say what is wet or damaged; tell Hunter if mold really is the "
                         f"work): {_some(h)}")
+    if raw.get("payment_schedule") is False:
+        if h := _hits(re.compile(r"\bdeposit\b|\b(50|40|10) ?%[^.]*\b(start|complet|due)", re.I), texts(d), re.compile(r"no deposit", re.I)):
+            look.append(f"payment_schedule is false, but this still talks about a deposit or payments: {_some(h)}")
+    if raw.get("claim_number") and not raw.get("carrier"):
+        look.append("there is a claim number and no \"carrier\": put the insurance company's name there, it prints on the Itemized Estimate")
     if ATTN.search(str(raw["customer"])):
         look.append("the customer has an \"Attn\" line: a company customer goes by the company's name alone")
     return wrong, look

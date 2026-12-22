@@ -13,8 +13,8 @@ picks.json lists the photos in the order they should print:
      "title": "Photo Report",             optional
      "date_of_loss": "2026-09-28"}        optional
 
-Customer, address, claim number and estimate name come from estimate.json (--estimate); picks.json can set or
-override any of them ("customer", "address", "claim_number", "estimate_number"). `file` is looked up in --photos,
+Customer, address, claim number, estimate name and date come from estimate.json (--estimate); picks.json can set or
+override any of them ("customer", "address", "claim_number", "estimate_number", "date"). `file` is looked up in --photos,
 or used as given when it is a path. Photos are rotated per EXIF and shrunk (long side 1400 px) so the PDF stays
 small enough to email.
 
@@ -94,7 +94,7 @@ def header_block(info: dict) -> Table:
 def build(picks: dict, photo_dir: Path | None, estimate: dict, out_dir: Path, per_page: int = 2) -> Path:
     info = {k: estimate.get(k) for k in ("customer", "address", "claim_number", "estimate_number", "file_name")}
     info.update({k: v for k, v in picks.items() if k != "photos" and v})
-    info.setdefault("date", date.today().isoformat())
+    info.setdefault("date", estimate.get("date") or date.today().isoformat())
     title = info.pop("title", None) or "Photo Report"
 
     entries = picks.get("photos") or []

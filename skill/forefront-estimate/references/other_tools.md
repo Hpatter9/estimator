@@ -21,4 +21,5 @@ Every rule applies the same in any tool. Hunter uses several to spread out usage
   instead of typing base64. Copy an uploaded file to the outputs folder first and point at the copy.
 - **Something can't be reached** (CompanyCam, Gmail, Homebase, a browser): use what you have, and list it in the report as not
   checked. Never guess what it would have said.
-- Can't wait for answers in this run? Build on the likely answers and put the questions first in the report.
+- Can't wait for answers in this run? Follow SKILL.md step 2 for what is unclear (evidence points to an answer: scope it and say so;
+  nothing shows it: leave it out with its rough price) and put the questions first in the report.

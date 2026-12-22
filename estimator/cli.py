@@ -3,7 +3,7 @@
   python -m estimator import "C:/Estimates"                 # whole folder (subfolders too); safe to re-run
   python -m estimator list                                   # what's in the library
   python -m estimator prices --search drywall                # your price book
-  python -m estimator new --notes notes.txt --sketch job.ESX --height "Kitchen=10" --photos pics/*.jpg \\
+  python -m estimator new --notes notes.txt --sketch "floor plan.pdf" --height "Kitchen=10" --photos pics/*.jpg \\
                           --customer "Jane Doe" --address "123 Main St, Denver, CO 80211"
   python -m estimator convert xactimate.pdf --optional "Pantry=Pantry Repairs"
                                                              # Xactimate PDF -> your Estimate + Agreement
@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     new = sub.add_parser("new", help="draft a new estimate from notes + DocuSketch")
     new.add_argument("--notes", type=Path, required=True, help="text file with your job notes")
     new.add_argument("--sketch", type=Path, action="append", default=[],
-                     help="DocuSketch file: .ESX (best), PDF, CSV/XLSX; repeatable")
+                     help="room sizes: DocuSketch floor plan PDF, CSV/XLSX or room JSON (only old, unencrypted .ESX files can be read); repeatable")
     new.add_argument("--photos", type=Path, nargs="*", default=[])
     new.add_argument("--attach", type=Path, nargs="*", default=[], help="other PDFs to read (scope sheets, adjuster notes)")
     new.add_argument("--customer", default="")

@@ -7,6 +7,7 @@ python scripts/read_xactimate.py theirs.pdf --json theirs.json
 python scripts/compare_estimates.py estimate.json theirs.json --rooms aliases.json --out compare.json
 python scripts/supplement_pdf.py supplement.json --out <outputs> --check      # lists what's open, writes nothing
 python scripts/supplement_pdf.py supplement.json --out <outputs>              # "<Last> - Supplement Request <n>.pdf"
+python scripts/supplement_pdf.py supplement.json --out <outputs> --draft      # for Hunter only: marked DRAFT, open questions in red
 ```
 
 ## Carrier estimates the reader knows
@@ -33,7 +34,8 @@ is on neither estimate is said in the warnings.
 ## compare.json
 
 Lists: `removed_not_put_back`, `missing_from_theirs`, `short`, `priced_low`, `own_prices` (their estimate against itself),
-`covered_differently` (`fewer_coats` marks paint), `theirs_higher`, `ours_to_check`, `not_reconstruction`. Also `price_month` (one
+`covered_differently` (`fewer_coats` marks paint), `theirs_higher`, `ours_to_check`, `not_reconstruction` (theirs) and
+`not_reconstruction_ours`. Also `price_month` (one
 total for differences that come only from the month), `op`, `rooms`, `warnings`, and both reconstruction totals. An entry's room,
 description, quantity, unit, unit_price and tax can be copied into a supplement item; `their_lines` are their line numbers and
 `pushback` is what carriers usually answer.
@@ -91,7 +93,9 @@ for `conceding`.
 **O&P they didn't pay** (`op_request`): `base` is their approved work without O&P. Leave out the lines this supplement changes,
 replaces or removes: those carry their own. Name the trades really left in it. Fewer than three stops the script.
 
-**Other switches**: `"no_prices": true` (or `--no-prices`) prints scope and quantities only.
+**Other switches**: `"no_prices": true` (or `--no-prices`) prints scope and quantities only. `--draft` writes
+`<Last> - DRAFT Supplement Request <n>.pdf` while checks or concessions are still open, with each open question under its item; what
+is listed under FIX FIRST still stops it.
 
 ## Rounds
 

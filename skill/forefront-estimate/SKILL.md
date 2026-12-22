@@ -104,8 +104,9 @@ Before leaving this step make three short lists in the chat:
 
 Open `references/scoping_guide.md` and follow it. Write the plan room by room; don't run price lookups, write
 estimate.json or render yet. Scope only affected rooms, one section per room plus "General Conditions". Scope what
-the loss and the evidence support, nothing extra. When something is unclear, scope the likely answer and put it on the
-open-questions list.
+the loss and the evidence support, nothing extra. **When something is unclear**: if a photo, note, plan or the walk points to
+an answer, scope it, say it is an assumption and put it on the open-questions list. If nothing shows the item exists or
+gives its size, leave the line out and put its rough price in the question.
 
 Three slips cause most of the corrections, so check them now:
 - **Reset needs proof.** Reset only what a photo, note or message shows is still on site and sound. Gone, thrown away
@@ -134,8 +135,8 @@ This step is not optional, in any tool, for new estimates, conversions and revis
    sound; what a photo can't show (ceiling layers, insulation); finish, brand and whether it is still sold; rooms
    sized from photos.
 6. **STOP and wait** for the answers, or for Hunter to say go ahead. Then build once. Small points become stated
-   assumptions, not reasons to wait. If nobody can answer in this run, build on the likely answers and put
-   the questions first in the report. (`"preliminary": true` is for an estimate written before demolition.)
+   assumptions, not reasons to wait. If nobody can answer in this run, build by step 2's rule for unclear
+   items and put the questions first in the report. (`"preliminary": true` is for an estimate written before demolition.)
 
 If no question would change a line, say so and carry on.
 
@@ -169,9 +170,9 @@ In short:
    until you do. Read every `LOOK:` line and fix it or explain it in the report. Never change a true quantity or
    price just to quiet a warning: put `"checked": "<why it is right>"` on that line.
 4. **Build all four documents, on every job and every revision**:
-   `python scripts/render.py estimate.json --out <outputs>`. Use `--only estimate` (or agreement, itemized,
-   xactimate) only when Hunter asks for just that one. Use the skill's scripts; never write your own PDFs. Confirm one
-   `->` line per document and read any `!` line.
+   `python scripts/render.py estimate.json --out <outputs>`. Use `--only` when Hunter asks for just some, and for a copy
+   for the carrier (`--only itemized,xactimate`) or extra work an owner asked for (`--only estimate`). Use the skill's
+   scripts; never write your own PDFs. Confirm one `->` line per document and read any `!` line.
 5. **Look at the PDFs** (`pdftoppm -r 60 -png`): total the same on every one (a markup is only on the Estimate
    and Agreement), no trade at $0, nothing under the wrong
    heading, each room shaded on the plan, nothing marked optional once it is accepted.
@@ -182,7 +183,8 @@ contact's name on a company job unless Hunter asks. Set `"file_name"` for a job 
 ## 5. Report back
 
 Keep it short; Hunter reads this between jobs.
-1. The documents, and the total plus each add-on.
+1. The documents, and the total plus each add-on. If anyone named a target (a budget, the carrier's number), give our
+   total, the target and the difference. Never move a quantity to reach it.
 2. **Your questions first if any are open**, each with what you checked and its photo.
 3. What you settled yourself that moved the price: what, and where you found it. One line each.
 4. **Measured / from photos / not priced**: which sizes are guesses, and what the biggest one is worth in dollars.
@@ -201,8 +203,8 @@ offer to clear them, never delete without a yes.
 ## 6. Send-off email (Gmail draft)
 
 Every estimate gets a send-off email **drafted, never sent**, in Hunter's Forefront Gmail (the address in
-`assets/company.json`, never his personal account). Let him see the estimate first. Attach only what is listed here, and
-nothing he didn't ask for.
+`assets/company.json`, never his personal account), unless the request says no emails: then put the text in the report. Let
+him see the estimate first. Attach only what is listed here. State only facts the files show; the rest is a question to him.
 
 **Addressing**
 - **Thread**: search for an existing thread about the job first and reply in it. The person writing in it is the
@@ -272,7 +274,8 @@ yes; never offer to schedule part of the job ahead of them.
 
 **Attachments**
 - Homeowner: the Reconstruction Estimate only (not the Agreement unless asked). Adjuster: the Itemized Estimate and
-  the photo report, every time an estimate, revision or supplement goes to them (Hunter's rule). Stop if the photo
+  the photo report, every time an estimate or revision goes to them (Hunter's rule); with a supplement, the supplement
+  PDF and the photo report. Stop if the photo
   report is missing or a room has no measurements.
 - **Photos always go out as a photo report**, even two or three, to anyone. Never loose image files or a CompanyCam
   link; say "photo report" in the body. How to build one: `references/photo_report.md`.
@@ -302,7 +305,7 @@ Answer each one yes before you hand anything over. A "no" sends you back to that
 - [ ] I read the newest message, every walk transcript and every photo, and said what was missing.
 - [ ] Every opening, every counted item and every promise is a line, an option, a question or "not in scope because".
 - [ ] Every reset is backed by something showing the piece is on site and sound.
-- [ ] Every drywall repair has paint for its whole continuous surface; every drying hole is filled or covered.
+- [ ] Every drywall repair has paint for its whole continuous surface; every drying hole is filled.
 - [ ] Floors: continuous run included, a transition or nosing at each edge, fixtures netted out, shared floor counted
       once, nothing mitigation already tore out.
 - [ ] No supervision hours on a residential job, no electrician hours, no tackless strip with new carpet, no $0 lines.
