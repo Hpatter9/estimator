@@ -48,12 +48,17 @@ class LineItem:
     group: str = ""
     price_source: str = ""
     printed_op: float | None = None
+    line_no: int | None = None
+    rcv: float | None = None
+    depreciation: float | None = None
+    acv: float | None = None
 
 
 @dataclass
 class Section:
     name: str
     room: Room | None = None
+    option: str = ""
     items: list = field(default_factory=list)
 
 
@@ -63,6 +68,8 @@ class Estimate:
     customer: str = ""
     address: str = ""
     claim_number: str = ""
+    carrier: str = ""
+    date_of_loss: str = ""
     loss_type: str = ""
     price_list: str = ""
     summary: str = ""
@@ -79,7 +86,11 @@ edit that file and run `py -m estimator build-skill`, not this one.)
     python read_xactimate.py estimate.pdf                 # summary + room checks
     python read_xactimate.py estimate.pdf --json est.json # write sections/items for render.py
 
-Every room's items are checked against the printed "Totals:" line; the summary says whether they match.
+It also reads insurance carriers' estimates: State Farm, American Family, Sedgwick and Country Financial (Xactimate)
+and Liberty Mutual / Safeco (Cotality). Their lines carry "line_no", "rcv", "depreciation", "acv", "op" and "tax".
+
+Every room's items are checked against the printed totals, and the whole against the estimate's total. When nothing
+could be read, or a total doesn't tie, it says so and exits 1: read the pages by eye instead, and say you did.
 """
 '''
 
@@ -96,6 +107,9 @@ def room_json(s: "Section") -> dict:
 def item_json(i: "LineItem", op_pct: float) -> dict:
     out = {"description": i.description, "quantity": i.quantity, "unit": i.unit, "unit_price": i.unit_price,
            "tax": i.tax, "note": i.note, "group": i.group, "trade": "", "price_source": "xactimate"}
+    if i.price_source == "carrier":
+        return out | {"price_source": "carrier", "line_no": i.line_no, "op": i.printed_op or 0.0, "rcv": i.rcv,
+                      "depreciation": i.depreciation, "acv": i.acv}
     if i.printed_op is not None:
         # The O&P Xactimate printed. render.py uses it while the line is unchanged, and works it out again once it isn't.
         out["printed"] = {"op": i.printed_op, "quantity": i.quantity, "unit_price": i.unit_price, "tax": i.tax, "op_pct": op_pct}
@@ -105,12 +119,14 @@ def item_json(i: "LineItem", op_pct: float) -> dict:
 def to_json(result: "ParseResult") -> dict:
     est = result.estimate
     op_pct = est.overhead_pct + est.profit_pct
-    return {
+    carrier = {"carrier": est.carrier, "date_of_loss": est.date_of_loss, "kind": result.kind} if result.kind else {}
+    return carrier | {
         "estimate_number": est.title, "customer": est.customer, "address": est.address,
         "claim_number": est.claim_number, "type_of_estimate": est.loss_type, "price_list": est.price_list,
         "overhead_pct": est.overhead_pct, "profit_pct": est.profit_pct,
         "rooms": [room_json(s) for s in est.sections if s.room],
-        "sections": [{"name": s.name, "option": "", "items": [item_json(i, op_pct) for i in s.items]} for s in est.sections],
+        "sections": [{"name": s.name, "option": s.option, "items": [item_json(i, op_pct) for i in s.items]}
+                     for s in est.sections],
         "check": result.report(), "printed_total": result.printed_total,
     }
 
@@ -126,15 +142,27 @@ if __name__ == "__main__":
     r = parse_xactimate(a.pdf)
     data = to_json(r)
     n = sum(len(s["items"]) for s in data["sections"])
+    problem = r.problem()
+    if not n:
+        print(f"COULD NOT READ THIS: {problem}")
+        sys.exit(1)
     print(f"{data['estimate_number']}: {n} line items in {len(data['sections'])} sections - {data['check']}")
+    if r.kind:
+        print(f"{r.kind}. Carrier: {data['carrier'] or 'not named in the text, look at the logo on the pages'}. "
+              f"Price list: {data['price_list'] or 'not given'}. O&P: {data['overhead_pct']:g}% + {data['profit_pct']:g}%.")
     print(f"Printed total (incl. O&P): {data['printed_total']}")
     for s in data["sections"]:
-        print(f"  {s['name']}: {len(s['items'])} items")
-    if not data["type_of_estimate"]:
+        print(f"  {s['name']}: {len(s['items'])} items" + (f" (optional: {s['option']})" if s["option"] else ""))
+    for note in r.notes:
+        print(f"! {note}")
+    if not data["type_of_estimate"] and not r.kind:
         print("! The PDF doesn't say the type of loss: set type_of_estimate (Water / Fire / Mold), or it prints as Water.")
     if a.json:
         a.json.write_text(json.dumps(data, indent=2), encoding="utf-8")
         print(f"Saved to {a.json}")
+    if problem:
+        print(f"DOES NOT TIE: {problem}")
+        sys.exit(1)
     sys.exit(0)
 '''
 
