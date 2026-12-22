@@ -28,7 +28,8 @@ goal is a short list of asks the adjuster can say yes to.
 
 `python scripts/compare_estimates.py ours.json theirs.json --rooms aliases.json --out compare.json`
 
-`aliases.json` matches their room names to ours; look at both plans to fill it. Then go through each list it prints and look at
+`aliases.json` matches the room names, ours first: `{"Primary Bath": "Master Bathroom", "Hall": ["Hallway", "Hall Closet"]}`.
+Run it once without, look at both plans for the rooms it couldn't match, fill the file and run it again. Then go through each list it prints and look at
 the lines yourself. Most of the scope is usually there under another item (laminate for vinyl plank, a fiberglass unit for a
 tile surround, a reset for a new one).
 
@@ -37,6 +38,7 @@ tile surround, a reset for a new one).
 | Removed but not put back, or a reset with nothing to sit on | **Ask first.** It is a gap in their own logic: "Your estimate removes the tile but has no line to put it back." |
 | Inconsistent with their own prices | Ask: "Line 40 prices the office carpet at $0.95/SF. Every other room uses $2.70/SF." |
 | Missing from theirs | Run the test below |
+| Covered differently | Decide from the photos which item is right. Ask only if ours is, and the difference is real money |
 | Short quantity | Check the measurement first, then ask with the math |
 | Priced low | Ask only if the item or grade is wrong. A different price-list month is one total for Hunter, not an ask |
 | Theirs higher, or ours missing it | Add it to ours. Labor minimums, sales tax, light and fixture installs, texture and trim are the usual ones |

@@ -107,9 +107,9 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
   created by wall cavity drying" (EA) per room. A hole nothing will cover (a closet with no base) gets a drywall patch
   and paint instead. On an owner-paid job, taller baseboard that covers the holes is the cheaper way; say so.
 - **Before demolition**, assume 2' flood cuts (Hunter) and mark the estimate preliminary.
-- **High work (Hunter: always add it)**: stairwells, two-storey walls and vaults get "Additional cost for high wall or
-  ceiling - 11' to 14' high" or "- over 14' to 20'" on the affected SF, for drywall and for paint. Say in the report if
-  ladders or scaffold aren't priced.
+- **High work**: stairwells, two-storey walls and vaults get "Additional cost for high wall or ceiling - 11' to 14' high"
+  or "- over 14' to 20'" on the affected SF (Hunter had to ask for it on one job, so add it without being told). It covers
+  labor only: say in the report if ladders or scaffold aren't priced.
 - Unfinished spaces on an owner-paid job (basement, garage): hung and fire-taped only.
 
 ## Texture and paint
@@ -141,9 +141,11 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 - **Where it stops (Hunter)**: a doorway with a door is a stop: price a transition there. An opening with no door is
   not: carry the floor through and measure the next space. A different color or style is a stop. List any opening
   whose far side wasn't measured.
+- **On a claim, when the photos show the same floor running through a doorway with no seam or strip**, ask Hunter whether
+  to carry it into that room. One carrier paid for it once the photos showed the doorway from both sides.
 - **Carpet includes the stairs it runs onto** so it matches: tear-out, carpet, pad and a step charge per step
-  (waterfall or tucked, as in the photos). Carriers often refuse to go up the stairs or through a doorway; it is still
-  asked for first.
+  (waterfall or tucked, as in the photos). Hunter says insurance usually won't go up the stairs, so on a claim where only
+  a step or two got wet, ask him: the whole run, or only the wet steps.
 - **If the carrier has already limited carpet to the damaged area**, put that area in the base and offer the matching
   rest as a priced option with a note saying why.
 - **Commercial carpet or tile that might still be matched**: base = the affected area, option = "If a match can't be
@@ -165,7 +167,8 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
 ## Hardwood: lace-in, sand and refinish
 
 - Base = the lace-in area plus sand and refinish of all continuous hardwood to a real break. Rooms with their own
-  separate, unaffected hardwood stay out. New hardwood where there was carpet is always an option (Hunter).
+  separate, unaffected hardwood stay out. New hardwood where there was carpet is an option,
+  not base scope.
 - Set the lace-in SF from the boards actually removed, in the room where they came out.
 - Check discontinued products before you scope a match.
 - **Every sand and refinish carries this list**, on the first draft:
@@ -185,7 +188,7 @@ lines don't cover. Price them in their own **Framing** trade, in the room where 
   hours with the count in the note. Runs getting new drywall have none.
 - **Paint only when the damage shows above the new base** (Hunter: look closely). Then paint that whole continuous face.
   Say which faces are painted, which aren't and why.
-- Check wallcovering above it. The glued back of a pulled rubber base can look like painted wood, so find base still
+- Check wallcovering and murals above it, and price them only if they were affected. The glued back of a pulled rubber base can look like painted wood, so find base still
   on the wall before you name it. Check the cove base labor minimum.
 
 ## Tile and wet walls

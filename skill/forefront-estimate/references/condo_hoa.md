@@ -11,6 +11,10 @@ differ. **Ask Hunter what the HOA covers on this job. Don't assume.**
 - Watch the small ones: a drywall patch or skim coat for tile counts as drywall to the owner's carrier.
 - The customer is the management company or the association for HOA documents, and the unit owner for theirs. Use the
   association's full legal name from the emails.
+- **How to build the two**: scope the whole repair room by room first and mark each line HOA or owner. Then make one
+  estimate.json per payer, each in its own folder with its own `customer` and `file_name`. Price, check and render each
+  one, and run the labor minimums on each. Last, put the two lists side by side: every line of the full repair is on
+  exactly one of them.
 - Name the files by property and unit: `"file_name": "<Property> - Unit <number>"`.
 - **More than one loss or payer**: keep the split in your working file by tagging each line, but ask what the adjuster wants
   before sending. One scope by room is the usual answer. No line note says which loss or who else pays.

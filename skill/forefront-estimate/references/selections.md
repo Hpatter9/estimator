@@ -14,7 +14,7 @@ The budget is what the owner may spend per unit on the finish product itself. It
    `references/component_costs_manual.csv`). Never the installed line price: it includes labor.
 2. Full material price = material x (1 + the estimate's material sales tax) x (1 + O&P).
 3. Budget = full material price x 0.70. Forefront keeps a 30% margin on the selling price (not a 30% markup on cost).
-   Round down to the cent.
+   Round to the cent, then times the estimate's quantity for the total.
 
 Example: laminate component $2.51/SF, 9.15% tax, 10/10 O&P: full $3.29/SF, budget $2.30/SF. With no tax on the estimate use 0.
 

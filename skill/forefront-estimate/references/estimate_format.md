@@ -62,6 +62,9 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   ("price_list" from the current Xactimate list, "price_book" from history, "itel" from an ITEL report, "estimated", or "xactimate" when it
   came from an existing Xactimate PDF). `printed` comes from `read_xactimate.py` (the O&P on the source PDF's line):
   leave it as it is. It's ignored as soon as the line's quantity, price or tax changes.
+- Two more item fields, for the checks only (they never print): `material`, the line's material cost per unit, so
+  labor_minimums.py can work out the labor; and `checked`, why a price or quantity that check_estimate.py calls wrong is
+  really right ("special order, supplier quote in files").
 - **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
   each gets its own section and subtotal, and all of them add into the Total Job Price instead of being optional
   add-ons. An empty base scope is left out.

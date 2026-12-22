@@ -43,6 +43,7 @@ and on revisions.
      backing under Framing.
    - Labor = price less material. Use labor hours x rate when the trade summary is loaded, else take the material from
      `--components`. Detach & reset, reset and hourly lines are all labor. Say in the report that it is approximate.
+   - The script reads a line's own `material` (material cost per unit): once you have it, put it on the line and run again.
    - `price_lookup.py "labor minimum" --list <market>` gives each category's minimum. Use the list, never an old one
      from history, except insulation, which isn't on the list and comes from history.
 3. **Add one only where the category's own labor falls short**, for the shortfall: minimum less labor already there,
@@ -66,14 +67,15 @@ the rooms it covers.
 
 - **The price is usually material only.** Hunter's own estimates bill ITEL material plus the list's install labor. For
   carpet and vinyl plank use the list's item "- per specs from independent carpet analysis" / "- per specs from ind.
-  vinyl analysis"; its list price is the installation without the material. So:
+  vinyl analysis"; its list price is the installation without the material. A pad price in the report works the same way
+  with "Carpet pad - per specs from independent pad analysis". So:
   `unit_price` = ITEL price + that item's list price. Made-up example: ITEL $3.00/SF + $1.09 list = $4.09/SF.
 - If the report says installation is included, use its price as it is.
 - Set `price_source: "itel"` and put it in the note: "Priced per ITEL report <number>: <product>, $3.00/SF material, plus
   $1.09/SF installation."
 - Everything else stays priced as usual: removal, pad (unless the report prices it), underlayment, transitions, rooms
   the report doesn't cover.
-- Add to that trade's customer note: "<Material> is priced per the ITEL flooring analysis at $<price>/SF."
+- Add to that trade's customer note: "<Material> is priced per the ITEL flooring analysis at $<the report's price>/SF."
 - **Ask** when the sample is a different material or room than the line, two reports cover the same material, the unit
   doesn't convert cleanly (1 SY = 9 SF), or it isn't clear whether installation is in.
 
@@ -93,8 +95,9 @@ the rooms it covers.
 
 ## Company minimum
 
-$1,000 on an out-of-pocket job (Hunter). Below that, bring the total to $1,000 in the main trade's labor and say in the
-email that it is our minimum charge. Ask before doing it on an insurance estimate.
+$1,000 on an out-of-pocket job (Hunter). Add the labor minimums first. If the total is still under, raise the unit price of
+the main trade's labor line until the total is $1,000 (shortfall / (1 + O&P) / that line's quantity), set that line to
+`price_source: "estimated"`, and say in the email that it is our minimum charge. Ask before doing it on an insurance estimate.
 
 ## Pricing to a target
 

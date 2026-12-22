@@ -65,7 +65,8 @@ fill it.
 ## Pick the path
 
 - **New job**: steps 1 to 6.
-- **Convert** a Forefront Xactimate PDF into the customer documents: other_paths.md, then steps 2b to 6.
+- **Convert** a Forefront Xactimate PDF into the customer documents: other_paths.md, then steps 2b, 4, 5 and 6.
+  Skip step 3: its prices stay as they are.
 - **Revise**: edit the saved `estimate.json` in place. Never rewrite the scope from scratch. Read the newest
   messages and walks (step 1), do 2b for what the change touches, then 3 to 6. See other_paths.md, "Revise".
 - **Supplement or adjuster reply**: supplements.md.
@@ -161,16 +162,18 @@ In short:
 1. **Wording**: open `references/house_style.md`. Give every line a `trade`, then one `trades` entry per trade with
    plain bullets and the standard note where one applies.
 2. **Finish estimate.json**: fill `level`, `type_of_estimate`, `price_list`,
-   `claim_number`, `rooms` whose names match the section names exactly, and `sketches` with each room's place on the
+   `claim_number`, `rooms` whose names match the section names exactly, `selections` for each finish the owner still has
+   to pick (`references/selections.md`), and `sketches` with each room's place on the
    plan (check each shading with `scripts/highlight_room.py`).
 3. **Check**: `python scripts/check_estimate.py estimate.json`. Fix every `WRONG:` line; render.py refuses to build
    until you do. Read every `LOOK:` line and fix it or explain it in the report. Never change a true quantity or
-   price just to quiet a warning.
+   price just to quiet a warning: put `"checked": "<why it is right>"` on that line.
 4. **Build all four documents, on every job and every revision**:
    `python scripts/render.py estimate.json --out <outputs>`. Use `--only estimate` (or agreement, itemized,
    xactimate) only when Hunter asks for just that one. Use the skill's scripts; never write your own PDFs. Confirm one
    `->` line per document and read any `!` line.
-5. **Look at the PDFs** (`pdftoppm -r 60 -png`): total the same on every one, no trade at $0, nothing under the wrong
+5. **Look at the PDFs** (`pdftoppm -r 60 -png`): total the same on every one (a markup is only on the Estimate
+   and Agreement), no trade at $0, nothing under the wrong
    heading, each room shaded on the plan, nothing marked optional once it is accepted.
 
 File names come from the customer's last name, or the whole name for a company or association. No "Attn:" and no
@@ -197,16 +200,19 @@ offer to clear them, never delete without a yes.
 
 ## 6. Send-off email (Gmail draft)
 
-Every estimate gets a send-off email **drafted, never sent**, in Hunter's Forefront Gmail (not his personal account).
-Let him see the estimate first. Attach only what is listed here, and nothing he didn't ask for.
+Every estimate gets a send-off email **drafted, never sent**, in Hunter's Forefront Gmail (the address in
+`assets/company.json`, never his personal account). Let him see the estimate first. Attach only what is listed here, and
+nothing he didn't ask for.
 
 **Addressing**
 - **Thread**: search for an existing thread about the job first and reply in it. The person writing in it is the
-  recipient, even if the job card names someone else. Check Sent before redrafting (a missing draft was usually sent) and
+  recipient, even if the job card names someone else. On a claim with a known adjuster, make two drafts, one to the
+  adjuster and one to the homeowner. Check Sent before redrafting (a missing draft was usually sent) and
   whether Hunter already started one in the thread.
 - **To**: the customer (homeowner version) or the adjuster (adjuster version).
 - **Bcc**: the job's log address, `office+<job#>@forefrontteam.com` (job 1234 is `office+1234@...`). Use the Homebase
-  job number, never the CompanyCam one. Ask if you don't have it.
+  job number (in the job page's mail link and at the front of the job folder's name), never the CompanyCam one. Ask if you
+  don't have it.
 - **Subject**: `Your Reconstruction Estimate – <street address>` for homeowners; `<Insured last name> – <address> –
   Repair Estimate` with the claim number for adjusters. In a reply keep the thread's subject.
 
@@ -230,7 +236,7 @@ Standard homeowner body:
 **Variants** (recipient x insurance), each one or two sentences:
 - *Homeowner, insurance status unknown* (the default when nothing says): "Are you running this through insurance? If
   so, send me the claim number and your adjuster's info and I'll get my estimate and photos to them."
-- *Homeowner, insurance claim*: "I've sent the itemized version to your adjuster; once they approve it we can get you
+- *Homeowner, insurance claim* (say "I've sent" only if the adjuster's email exists; otherwise "I'm sending"): "I've sent the itemized version to your adjuster; once they approve it we can get you
   scheduled. Your deductible is due at signing." When it applies: it is the version written to get
   everything covered, finishes can be changed after approval, and supplements can change the number.
 - *Homeowner, out of pocket*: "If it looks good, the next step is picking your finishes, then signing the agreement
@@ -260,7 +266,8 @@ Standard homeowner body:
 
 **Selections come before the job moves forward.** The owner's picks (carpet, tile, cabinets, any finish with an
 allowance) must be in before the Agreement and deposit request go out and before anything is scheduled. In any email
-after approval the next step is the selections. When a customer asks whether they have to pick first, the answer is
+after approval the next step is the selections: give the material budget and the quantity to shop for, and say the
+agreement and scheduling follow once they are in. When a customer asks whether they have to pick first, the answer is
 yes; never offer to schedule part of the job ahead of them.
 
 **Attachments**
@@ -302,7 +309,7 @@ Answer each one yes before you hand anything over. A "no" sends you back to that
 - [ ] Prices from the job's market list; labor minimums checked trade by trade, after the last scope change.
 - [ ] I asked the price-changing questions before building, or said why I couldn't.
 - [ ] check_estimate.py shows no WRONG, and I dealt with each LOOK.
-- [ ] The total is the same in every PDF I opened, and matches estimate.json.
+- [ ] The total is the same in every PDF I opened, apart from a markup Hunter gave, and matches estimate.json.
 - [ ] On a revision, compare_versions.py shows nothing dropped that I can't explain.
 - [ ] No customer document names an adjuster's price, a sub's bid, our margin or how an allowance was worked out.
 - [ ] The email is a draft, in the Forefront account, with the right attachments, and the photo report if it goes to an
