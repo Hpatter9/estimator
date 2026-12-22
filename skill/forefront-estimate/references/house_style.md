@@ -6,7 +6,7 @@ knowing Xactimate.
 
 ## Trades, in print order
 
-Demolition & General Conditions · Insulation & Drywall (one trade; just "Drywall" when there is no
+Demolition & General Conditions · Framing (only when framing is repaired) · Insulation & Drywall (one trade; just "Drywall" when there is no
 insulation) · Cabinetry & Vanities · Plumbing / Shower (or just
 "Plumbing" when there is no shower or tub work) · Electrical · Flooring (name the material when there's one:
 "Flooring — Luxury Vinyl Plank", "Flooring — Carpet"; two materials = two trades) · Finish Carpentry / Trim ·
@@ -16,11 +16,13 @@ Assign every line item to exactly one trade, where a homeowner would expect it, 
 - sinks, faucets, angle stops, supply lines, P-traps, disposers, toilets, tubs, shower valves, drains → Plumbing
 - range hood, dishwasher, refrigerator, range, washer/dryer detach & reset → Appliances
 - casing, doors, door knobs, baseboard, quarter round, shelving, trim boards → Finish Carpentry / Trim
-- haul debris, final cleaning, supervision, contents moving/protection, dust containment, labor minimums
+- haul debris, final cleaning, supervision (commercial jobs only), contents moving/protection, dust containment, labor minimums
   that aren't clearly one trade → Demolition & General Conditions
 - insulation, its labor minimum, and all drywall work → Insulation & Drywall (or Drywall when there is no insulation)
 - masking for drywall → Drywall (or Insulation & Drywall); masking/protection for painting → Painting
 - floor prep, underlayment, transitions, stair nosing → the matching Flooring trade
+- plates, track, studs and framer hours → Framing
+- a labor minimum → the trade of the work it covers, with no bullet of its own
 
 ## Bullets
 
@@ -31,6 +33,10 @@ Assign every line item to exactly one trade, where a homeowner would expect it, 
 - Mention material and size when it matters: "Install new baseboard — 3 1/4\" MDF, flat profile".
 - Fold small prep items into one bullet: masking + floor protection for drywall becomes
   "Mask walls and protect floors and surrounding finishes during drywall work".
+- Don't join more than two or three steps in one bullet. **Put what the owner will look for first**: a tiled shower gets its own
+  first bullet under Plumbing / Shower ("Tile the shower walls to the ceiling — Bathroom"), because owners look for it under tile.
+- Say "Texture to match existing", never "smooth" or a specific finish.
+- Never write "deep clean", and don't add the "All amounts include overhead and profit" line.
 - Detach & reset is written "Detach and reset …"; R&R is "Replace …"; Remove/Install as written.
 
 ## Notes under a trade (only when one applies)
@@ -46,7 +52,14 @@ Add one job-specific sentence when the estimator's line-item notes give a reason
 e.g. "Popcorn ceiling texture is blended in rather than scraped, which avoids a second round of abatement." or
 "Vinyl plank is priced per the ITEL flooring analysis at $3.14/SF."
 
+**An either/or choice** that could lower the price: put the fuller option in the total, and say in the trade's note what the cheaper
+one is and what it saves, plus how much material to buy when the owner supplies it (area plus cuts).
+
 ## Optional add-ons
+
+Don't make an option of a small item (roughly under $200) that the repair needs to look finished: put it in the base. For
+flooring that may match, say when the option applies ("If a match can't be found: all continuous carpet").
+Once an option is accepted, nothing may still call it optional.
 
 When part of the work is priced separately (e.g. a pantry the customer may or may not want), those sections get
 `"option": "Pantry Repairs"`. Then write `intro` like:
@@ -66,7 +79,7 @@ Without optional add-ons leave `intro` empty.
 | Tape joint for new to existing drywall - per LF | Tape joints where new drywall meets existing |
 | Texture drywall - machine | Texture to match existing |
 | Acoustic ceiling (popcorn) texture | Blend acoustic (popcorn) ceiling texture |
-| Heat/AC register - Mechanically attached - Detach & reset | Detach and reset heat/AC registers for drywall work |
+| Heat/AC register - Mechanically attached - Detach & reset | Detach and reset heat/AC registers for drywall work (only when the drywall work needs it, never for painting) |
 | R&R Angle stop valve | Replace angle stop valves |
 | R&R Plumbing fixture supply line | Replace supply lines |
 | Garbage disposer - Detach & reset | Detach and reset garbage disposer |

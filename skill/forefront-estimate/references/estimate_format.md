@@ -15,6 +15,8 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   "profit_pct": 10,
   "tax_pct": 0,
   "file_name": "",
+  "payment_schedule": true,
+  "preliminary": false,
 
   "rooms": [
     {"name": "Kitchen", "height_ft": 8, "floor_sf": 153.36, "wall_sf": 362.91, "floor_perimeter_lf": 46.29}
@@ -45,7 +47,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
     {"title": "Vinyl Plank Flooring — Bathroom",
      "fields": [["Brand", "DuraLux Performance (Floor & Decor)"], ["Product", "Lorraine Sienna LVP"],
                 ["SKU / Color", "101058436 / Beige"], ["Size", "7 in x 48 in, 5 mm"]],
-     "image": "/path/to/photo.jpg", "caption": "DuraLux Lorraine Sienna — Beige",
+     "picture": "/path/to/photo.jpg", "caption": "DuraLux Lorraine Sienna — Beige",
      "viewed": "Online only (not viewed in person)"}
   ],
   "questions": ["Is the carpet pad wet, or only the carpet?"]
@@ -57,7 +59,7 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
 - **sections**: one per room (plus "General Conditions"). `option` is "" for the base scope, or the name of
   an optional add-on priced separately. Every item needs `description`, `quantity`, `unit`, `unit_price` (per
   unit, before O&P) and `trade` (see house_style.md). Optional: `tax`, `note`, `price_source`
-  ("price_list" from the current Xactimate list, "price_book" from history, "estimated", or "xactimate" when it
+  ("price_list" from the current Xactimate list, "price_book" from history, "itel" from an ITEL report, "estimated", or "xactimate" when it
   came from an existing Xactimate PDF). `printed` comes from `read_xactimate.py` (the O&P on the source PDF's line):
   leave it as it is. It's ignored as soon as the line's quantity, price or tax changes.
 - **units**: optional. `true` makes each `option` a unit or area of the same job (one bid split by tenant):
@@ -67,6 +69,10 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   A line with its own `tax` amount uses that instead. Leave it 0 unless the job is to be taxed this way.
 - **file_name**: optional; what the PDFs are called ("Maple Court - Unit 12"). Without it, the customer's last name, or a
   company's or association's whole name.
+- **payment_schedule**: `false` leaves the deposit and payment table off the Estimate (a property manager still looking at the
+  price). It never changes the Agreement.
+- **preliminary**: `true` prints a plain "Preliminary, before demolition" line at the top of the Estimate and the Itemized
+  Estimate. Take it off once the walls are open and the quantities are checked.
 - **accepted_options** / **owner_doing**: set only once the customer has picked. Option names they took (`[]` = base only)
   and `owner_can_do` labels they'll do themselves (`[]` = none). Accepted options join the base, the others drop out, the
   owner's lines come off, in every document. Leave both out until then.
@@ -86,9 +92,15 @@ One file holds the whole job: the Xactimate-style line items (by room) plus the 
   table with the savings for each and for all of them; the prices stay in the totals until the owner opts out.
 - **markup_pct**: null uses the company default from assets/company.json. Applies to the customer documents
   only; the Xactimate-style PDF is at price-book prices.
-- **selections**: optional; only the Agreement prints them. Leave out when there are none.
+- **selections**: optional; the Agreement and the sign-off sheet print them. Leave out when there are none. `picture` is the
+  path of an image shown beside that selection (older files call it `image`): always fill it when the product came from a
+  website, with a `["Source", "<web address>"]` field. See selections.md.
 - **rooms**: optional; adds dimensions to the Xactimate-style PDFs. Use the rooms from
   `read_scan.py --json`, or work them out from DocuSketch's floor plans.
+- **questions**: a record of what is still open. No document prints it, so ask them in the chat.
+- Use these names exactly (`quantity`, not `qty`; `customer` is text). `python scripts/check_estimate.py estimate.json` lists what is
+  wrong before you render.
+- The Agreement and the sign-off sheet carry the customer's signature block only. Don't add one for Forefront.
 - **estimate_number**: printed under JOB on the Estimate. Use the Xactimate estimate name when there is one
   (e.g. SMITH_123_REC), otherwise LASTNAME_STREETNUMBER_REC.
 
@@ -122,7 +134,8 @@ Per section: `"area": "Basement"` puts that room under another level heading. A 
 "General Conditions" prints first, before any level.
 
 Per item: `"group"` overrides the italic sub-heading the item prints under inside its room, and `"category"`
-overrides its Recap by Category line. Normally leave both out: they are worked out from the description.
+overrides its Recap by Category line. Normally leave both out: they are worked out from the description. Set `group` only when
+a line lands somewhere wrong ("Thermostat - Detach & reset" needs `"group": "Electrical"`).
 Sub-headings print in this order: General, Demolition, Framing, Insulation, Drywall, Electrical, Light Fixtures,
 Plumbing, Tub and Surround, Vanity, Cabinets, Appliances, Paint, Baseboard, Snaplock Laminate, Vinyl Plank,
 Vinyl Flooring, Hardwood, Carpet, Tile, Doors and Casing, Window Trim, Shelving, Mirrors, Bath Accessories, HVAC, Contents,
