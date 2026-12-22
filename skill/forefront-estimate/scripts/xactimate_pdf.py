@@ -139,7 +139,7 @@ CATEGORY_RULES = [
                                      "shelving", "base shoe"]),
     ("INTERIOR DOORS", ["door unit", "bifold door set", "bypass", "slab only - detach", "interior door"]),
     ("FINISH HARDWARE", ["door knob", "lockset", "hinge"]),
-    ("PAINTING", ["paint", "seal/prime", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
+    ("PAINTING", ["paint", "seal/prime", "seal stud", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
                   "mask and cover", "mask more than the", "mask the surface", "mask part of the", "stain blocker"]),
     ("DRYWALL", ["drywall", "texture", "water rock", "tape joint", "mask per square foot", "mask wall"]),
     ("INSULATION", ["insulation"]),

@@ -52,7 +52,7 @@ TRADE = {
     "FLOOR COVERING - LAMINATE - SIMULATED WOOD": "Wood Floor Covering", "FLOOR COVERING - CERAMIC TILE": "Tile Floor Covering",
     "FLOOR COVERING - STONE": "Stone Floor Covering", "TILE": "Tile / Marble", "HEAT, VENT & AIR CONDITIONING": "Heat, Vent, & Air Conditioning",
     "FINISH HARDWARE": "Finish Hardware", "TOILET & BATH ACCESSORIES": "Finish Hardware", "MIRRORS & SHOWER DOORS": "Finish Hardware",
-    "INSULATION": "Insulation"}
+    "INSULATION": "Insulation", "CONCRETE & ASPHALT": "Miscellaneous Concrete"}
 LABOR_ONLY = re.compile(r"(detach (&|and) (reset|relay)|remove (&|and) reset|- (reset|detach)\b|per hour\b|labor only|labor minimum)|"
                         r"^(remove|tear out|detach|install|lay existing) ", re.I)
 # EA lines that are one part under another name: the line -> the component's code
@@ -72,8 +72,14 @@ def trade_of(item: dict) -> str:
     d = item["description"].lower()
     if is_minimum(d):
         key = pl._same_minimum(d)
-        return next((t for t in dict.fromkeys(TRADE.values()) if key == pl._same_minimum(f"{t} - labor minimum")),
+        return next((t for t in dict.fromkeys([*TRADE.values(), "Overhead Door", "Acoustic Ceiling (popcorn) Texture"]) if key == pl._same_minimum(f"{t} - labor minimum")),
                     "Drywall" if d.startswith("drywall repair") else "")
+    if d.startswith("seal "):
+        return ""                   # sealing studs or subfloor for odor is painting
+    if "overhead" in d and "door" in d:
+        return "Overhead Door"
+    if "acoustic ceiling (popcorn)" in d:
+        return "Acoustic Ceiling (popcorn) Texture"
     if "carpenter" in d and "hour" in d:
         return "Framing" if "framer" in d else "Finish Carpentry"
     return TRADE.get(category_of(item).upper(), "")
@@ -155,7 +161,8 @@ def minimum_for(trade: str, plist: str) -> tuple[float | None, str, str]:
 def work_out(data: dict, plist: str | None = None) -> list[dict]:
     """One entry per trade (and per option for what an option adds). status: ok, likely ok, has one, add, short, unknown, no minimum."""
     data = apply_choice(data)
-    plist = plist or data.get("price_list") or ""
+    plist = str(plist or data.get("price_list") or "").strip().upper()
+    market, loaded = plist.split("_")[0], {r["price_list"].split("_")[0] for r in pl._read(pl.LIST)}
     groups = OrderedDict()
     floors = {}
     for i in (i for s in data["sections"] for i in s.get("items") or []):
@@ -186,12 +193,13 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
                 by_room[room] = by_room.get(room, 0) + (e if lab is None else lab)
                 if lab is None and i["description"] not in need:
                     need.append(i["description"])
-            low, high = r2(low), r2(high)
+            low, high = max(0.0, r2(low)), max(0.0, r2(high))       # credits never make a minimum bigger
             amount, wording, source = minimum_for(t, plist)
-            r = {"trade": t, "option": o, "labor": low if not need else None, "labor_low": low, "labor_high": high, "minimum": amount,
+            r = {"trade": t, "option": o, "list_loaded": market in loaded, "labor": low if not need else None, "labor_low": low, "labor_high": high, "minimum": amount,
                  "source": source, "line_total": have if has_one else None, "short": None, "need": need, "line": None,
                  "room": max(by_room, key=by_room.get) if by_room else lines[0][0],
                  "customer_trade": next((i.get("trade") for _, i in work if i.get("trade")), "")}
+            r["idle"], r["lines"] = not work, sum(is_minimum(i["description"]) for _, i in lines)
             if amount is None:
                 r["status"] = "no minimum"
             elif has_one:
@@ -220,6 +228,7 @@ def converted(data: dict) -> bool:
 def report(rows: list[dict]) -> list[str]:
     out = []
     for r in rows:
+        listed = r["list_loaded"]
         where = f" (option {r['option']!r})" if r["option"] else ""
         labor = money(r["labor"]) if r["labor"] is not None else f"between {money(r['labor_low'])} and {money(r['labor_high'])}"
         head = f"{r['trade']}{where}: labor {labor}, minimum {money(r['minimum']) if r['minimum'] is not None else 'not on file'}"
@@ -233,9 +242,10 @@ def report(rows: list[dict]) -> list[str]:
         elif s == "likely ok":
             out.append(f"{head}. Not worked out line by line, but there is enough work here that it surely reaches it: add none.")
         elif s == "no minimum":
-            out.append(f"{head}. Add none.")
+            out.append(f"{head}. " + ("It isn't on the job's price list: add none." if listed else "CAN'T BE CHECKED: that price list isn't loaded here."))
         elif s == "has one":
-            out.append(f"{head}. The estimate has a line at {money(r['line_total'])}"
+            out.append(f"{head}. There is no {r['trade'].lower()} work on the estimate, so check why its line at {money(r['line_total'])} is there." if r["idle"]
+                       else f"{head}. The estimate has a line at {money(r['line_total'])}"
                        + ("." if r["short"] is None else ", which is right." if abs(r["short"] - r["line_total"]) < 0.02
                           else f"; the math gives {money(r['short'])}." if r["short"] else "; the labor reaches the minimum, so it should come off."))
         elif s == "add":
@@ -256,8 +266,8 @@ def main(argv=None) -> int:
     p.add_argument("--list", dest="plist", help="the price list to take minimums from (default: the estimate's price_list)")
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
-    data = json.loads(a.estimate.read_text(encoding="utf-8-sig"))
-    from check_estimate import shape
+    from check_estimate import load, shape
+    data = load(a.estimate)
     if bad := shape(data):
         print("\n".join("WRONG: " + b for b in bad))
         return 1
@@ -270,6 +280,8 @@ def main(argv=None) -> int:
               "more. Only mention a small trade that shows none.")
     if not pl.TRADE.exists():
         print("No trade summary on this computer (it is only on Hunter's PC), so many lines have no labor / material split.")
+    if pl._read(pl.LIST) and not (a.plist or data.get("price_list")):
+        print("The estimate has no price_list, so its market isn't known: set it, or use --list.")
     if not pl._read(pl.LIST):
         print("No price list is loaded, so there are no minimums to check against.")
     print("\n".join(report(rows)) or "No trade here has a labor minimum.")

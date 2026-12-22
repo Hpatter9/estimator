@@ -45,9 +45,16 @@ def total(job: Job) -> float:
 
 def pair(old: list, new: list) -> tuple[list, list, list]:
     """(pairs, removed, added): same description first, closest quantity and price when it is there more than once."""
-    pairs, left = [], list(new)
-    gone = []
-    for o in old:
+    pairs, left, rest, gone = [], list(new), [], []
+    alike = lambda o, n: norm(n["description"]) == norm(o["description"]) and all(float(o[k]) == float(n[k]) for k in ("quantity", "unit_price"))
+    for o in old:                               # unchanged lines first, so a neighbour of the same name can't take their place
+        n = next((n for n in left if alike(o, n)), None)
+        if n:
+            left = [x for x in left if x is not n]
+            pairs.append((o, n))
+        else:
+            rest.append(o)
+    for o in rest:
         same = [n for n in left if norm(n["description"]) == norm(o["description"])]
         if same:
             n = min(same, key=lambda x: (abs(float(x["quantity"]) - float(o["quantity"])), abs(float(x["unit_price"]) - float(o["unit_price"]))))
@@ -94,7 +101,7 @@ def compare(old: dict, new: dict) -> dict:
     # The same line gone from one room and new in another was moved, not dropped.
     for r in rooms:
         for x in r["removed"]:
-            to = next((q["room"] for q in rooms if q is not r and any(y["line"] == x["line"] for y in q["added"])), "")
+            to = next((q["room"] + (f", option {q['option']!r}" if q["option"] else "") for q in rooms if q is not r and any(y["line"] == x["line"] for y in q["added"])), "")
             if to:
                 x["moved_to"] = to
     opts = lambda job: {s["option"]: s["total"] for s in job.scopes() if s["option"]} if not job.units else {}
@@ -137,8 +144,8 @@ def main(argv=None) -> int:
     p.add_argument("new", type=Path)
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
-    from check_estimate import shape
-    both = [json.loads(f.read_text(encoding="utf-8-sig")) for f in (a.old, a.new)]
+    from check_estimate import load, shape
+    both = [load(f) for f in (a.old, a.new)]
     for f, d in zip((a.old, a.new), both):
         if bad := shape(d):
             print("\n".join(f"WRONG: {f.name}: {b}" for b in bad))

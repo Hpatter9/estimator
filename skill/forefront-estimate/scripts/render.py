@@ -161,6 +161,8 @@ class Job:
         self.raw = data
         self.chosen = data.get("accepted_options") is not None or data.get("owner_doing") is not None
         data = apply_choice(data)
+        # "option": null, or left out, is the base scope like ""
+        data = {**data, **{k: [{**x, "option": x.get("option") or ""} for x in data[k]] for k in ("sections", "trades", "scopes", "areas") if data.get(k)}}
         self.d = data
         self.c = company
         self.op_pct = float(data.get("overhead_pct", company.get("overhead_pct", 10))) + \
@@ -749,7 +751,7 @@ def with_pictures(data: dict, folder: Path) -> dict:
     d = dict(data)
     for k in ("sketches", "selections"):
         if isinstance(d.get(k), list):
-            d[k] = [{**x, "image": str(find_image(x.get("picture") or x.get("image"), folder) or x.get("picture") or x.get("image") or ""), "picture": ""}
+            d[k] = [{**x, "image": str(find_image(x.get("picture") or x.get("image"), folder) or ""), "picture": ""}
                     if isinstance(x, dict) and (x.get("picture") or x.get("image")) else x for x in d[k]]
     return d
 
@@ -796,9 +798,9 @@ def main(argv=None) -> int:
     p.add_argument("--company", type=Path, default=ASSETS / "company.json")
     a = p.parse_args(argv)
 
-    from check_estimate import check
+    from check_estimate import check, load
     folder = a.estimate.resolve().parent
-    data = json.loads(a.estimate.read_text(encoding="utf-8-sig"))
+    data = load(a.estimate)
     company = json.loads(a.company.read_text(encoding="utf-8"))
     wrong, look = check(data, folder)
     if wrong:

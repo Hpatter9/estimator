@@ -176,6 +176,9 @@ def main(argv=None) -> int:
     p.add_argument("--list", dest="plist", help="only this price list, e.g. COBO8X_OCT26 (Boulder)")
     p.add_argument("--json", action="store_true", help="the same as JSON: one entry per search")
     a = p.parse_args(argv)
+    a.plist = a.plist.strip().upper() if a.plist else None
+    if a.plist and not a.components and a.plist not in (have := sorted({r["price_list"] for r in _read(LIST)})):
+        print(f"NOTE: {a.plist} isn't loaded here, so only Forefront's history is shown. Loaded: {', '.join(have) or 'none'}.", file=sys.stderr)
     todo = searches(a.words)
     limit = a.limit or (25 if len(todo) == 1 else 12)
     try:
@@ -208,7 +211,8 @@ def _run(a, todo: list[list[str]], limit: int) -> int:
                 print(f"No items match {said!r}. Try fewer or different words (Xactimate wording, e.g. 'R&R', 'Detach & reset', 'drywall - hung').")
             else:
                 if not every:
-                    print("Nothing has all of these words; the nearest:")
+                    print("Nothing has all of these words; the nearest"
+                          + (" (single words count as one search: run them one at a time):" if len(a.words) > 1 and len(todo) == 1 else ":"))
                 prices.table(hits, limit if every else min(limit, 10))
         found += bool(hits)
     if a.json:

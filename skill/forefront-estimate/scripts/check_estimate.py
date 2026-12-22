@@ -82,7 +82,7 @@ def shape(d) -> list[str]:
         if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"].strip():
             out.append(f"section {n} needs a \"name\" (the room)")
             continue
-        if s.get("items") is not None and not isinstance(s["items"], list):
+        if "items" in s and not isinstance(s["items"], list):
             out.append(f"{s['name']}: items should be a list")
             continue
         for m, i in enumerate(s.get("items") or [], 1):
@@ -102,6 +102,8 @@ def shape(d) -> list[str]:
             for k in ("quantity", "unit_price", "tax", "material"):
                 if i.get(k) not in (None, "") and _num(i[k]) is None:
                     out.append(f"{s['name']}, {what}: {k} should be just a number, not {i[k]!r}")
+            if (m_cost := _num(i.get("material"))) is not None and m_cost > (_num(i.get("unit_price")) or 0) >= 0:
+                out.append(f"{s['name']}, {what}: material ({m_cost:,.2f}) is more than the unit price; it is the material cost per unit")
             for k in ("description", "note", "our_description", "trade", "unit"):
                 if isinstance(i.get(k), (dict, list)):
                     out.append(f"{s['name']}, {what}: {k} should be plain text")
@@ -123,11 +125,18 @@ def shape(d) -> list[str]:
                 out += [f"rooms, {x.get('name', '?')}: {f} should be a number, not {x[f]!r}" for f in
                         ("floor_sf", "wall_sf", "ceiling_sf", "floor_perimeter_lf", "ceiling_perimeter_lf", "height_ft")
                         if x.get(f) not in (None, "") and _num(x[f]) is None]
+            if k == "trades" and any(not isinstance(b, str) for b in (x.get("bullets") if isinstance(x.get("bullets"), list) else [])):
+                out.append(f"trades, {x.get('trade', '?')}: every bullet should be plain text")
+            if k == "sketches" and x.get("rooms") is not None and (not isinstance(x["rooms"], dict) or any(not isinstance(r, dict) for r in x["rooms"].values())):
+                out.append("sketches: rooms should be {\"Kitchen\": {\"at\": [0.5, 0.5]}}")
+            if k == "selections" and x.get("fields") is not None and not (isinstance(x["fields"], list) and all(
+                    (isinstance(f, (list, tuple)) and len(f) == 2) or (isinstance(f, dict) and {"label", "value"} <= set(f)) for f in x["fields"])):
+                out.append(f"selections, {x.get('title', '?')}: fields should be a list of pairs: [[\"Brand\", \"...\"], [\"Color\", \"...\"]]")
     for k in ("accepted_options", "owner_doing", "owner_supplied"):
         if d.get(k) is not None and not isinstance(d[k], list):
             out.append(f"{k} should be a list")
-    if isinstance(d.get("payment_schedule"), str) or isinstance(d.get("preliminary"), str):
-        out.append("payment_schedule and preliminary are true or false, without quotes")
+    if quoted := [k for k in ("payment_schedule", "preliminary", "units", "material_labor") if isinstance(d.get(k), str)]:
+        out.append(f"{' and '.join(quoted)}: true or false, without quotes")
     if d.get("timeline") is not None and not isinstance(d["timeline"], dict):
         out.append("timeline should be {\"lead\": \"...\", \"duration\": \"...\"}")
     return list(OrderedDict.fromkeys(out))
@@ -166,7 +175,7 @@ def prices(d, lines, plist):
     lists = _lists()
     market = plist.split("_")[0]
     same = plist if plist in lists else next((n for n in lists if n.split("_")[0] == market and market), "")
-    here, off, absent, nothing = lists.get(same, {}), [], [], []
+    here, off, absent, nothing, unknown, minus = lists.get(same, {}), [], [], [], [], []
     for room, i in lines:
         src, price, q = i.get("price_source"), _num(i["unit_price"]), _num(i["quantity"])
         what = f"{room}, {i['description'][:70]}"
@@ -181,6 +190,9 @@ def prices(d, lines, plist):
                 nothing.append(f"{what}: {nil}")
             else:
                 say.append(f"{what}: {nil}")
+            continue
+        if price * q < 0:
+            minus.append(what)
             continue
         if LAB.search(f"{i['description']} {i.get('note') or ''}"):
             continue                        # a lab-matched material: the list has the labor only, the report has the price
@@ -204,18 +216,29 @@ def prices(d, lines, plist):
             low = float(past["min_price"]) if past else 0
             if listed:
                 top, low = max(top, listed), min(low or listed, listed)
-            if top and int(past["times_used"] if past else 5) >= 5 and src == "price_book" and (price > top * 3 or price < low / 3):
-                say.append(f"{what}: priced ${price:,.2f} per {i.get('unit')}, Forefront has never charged more than ${top:,.2f} or less than ${low:,.2f}")
+            # "estimated" is the writer's own figure, so a big difference there is only pointed out
+            if top and (listed or int(past["times_used"]) >= 5) and (price > top * 3 or price < low / 3):
+                (look if src == "estimated" else say).append(f"{what}: priced ${price:,.2f} per {i.get('unit')}, Forefront has never charged more than ${top:,.2f} or less than ${low:,.2f}")
+            elif src == "price_book" and not past and not listed and (here or not lists):
+                unknown.append(i["description"][:70])
             elif listed and src == "price_book":
                 off.append(f"{i['description'][:60]} (${price:,.2f} from history; it is on the list at ${listed:,.2f})")
     if nothing:
         look.append(f"lines that add nothing to the total (open bids?): {_some(nothing)}")
+    if minus:
+        look.append(f"lines that take money off the total (credits?): {_some(minus)}")
+    if unknown:
+        look.append(f"marked price_book, but not in Forefront's history under that wording and unit: {_some(unknown)}")
     if off:
         look.append(f"{len(off)} lines aren't at the {same} price: {_some(off)}")
     if absent:
         look.append(f"marked price_list, but not on the {same} list under that wording and unit: {_some(absent)}")
     if plist and lists and plist not in lists and any(i.get("price_source") == "price_list" for _, i in lines):
         look.append(f"price list {plist} isn't loaded here" + (f", so prices were only compared roughly with {same}" if same else ", so list prices weren't checked"))
+    if not plist and lists and any(i.get("price_source") != "xactimate" for _, i in lines):
+        look.append("price_list is blank (e.g. CODE8X_OCT26), so prices and labor minimums weren't checked against a list")
+    if blank := [i["description"][:70] for _, i in lines if not i.get("price_source")]:
+        look.append(f"{len(blank)} lines don't say where their price came from (price_source): {_some(blank, 3)}")
     odd = [str(i.get("price_source")) for _, i in lines if i.get("price_source") and i["price_source"] not in SOURCES]
     if odd:
         look.append(f"unknown price_source {_some(map(repr, odd))}: use price_list, price_book, estimated, itel or xactimate")
@@ -227,7 +250,7 @@ def prices(d, lines, plist):
 WHOLE = re.compile(r"general conditions|labor minimum|whole (job|house)|exterior|general|stair|misc", re.I)
 FLOORISH = re.compile(r"^(r&r |remove |install )?(.*(flooring|floor covering|laminate|vinyl plank|carpet|underlayment|floor prep|final cleaning|vapor barrier|floor protection))", re.I)
 RUNS = re.compile(r"stud|lumber|wire|wiring|pipe|piping|duct|conduit|plate|track|furring|joist|rafter|cable|gutter|fenc", re.I)
-MORE = re.compile(r"includ|also|continu|closet|adjoin|hall|waste|stair|both|all |coat|x 1\.|side|total|shared|layer|plus|\+|ceil", re.I)
+MORE = re.compile(r"includ|also|continu|closet|adjoin|\bhall|waste|stair|both|\ball |coat|x 1\.|\bsides?\b|total|shared|layer|plus|\+|ceil", re.I)
 
 
 def quantities(d, lines):
@@ -238,26 +261,26 @@ def quantities(d, lines):
     house = {k: sum(_num(r.get(k)) or 0 for r in rooms.values()) for k in sizes} if rooms else None
     for room, i in lines:
         n = room.strip().lower()
-        r = rooms.get(n) or next((v for k, v in rooms.items() if n.startswith(k) or k.startswith(n)), None) or house
+        r = rooms.get(n) or house
         q, unit = _num(i["quantity"]) or 0, str(i.get("unit") or "").upper()
         if not r:
             continue
-        sure = n in rooms                   # only a guess at the room (or the whole house): just the impossible is called out
+        sure = n in rooms                   # else the measured rooms together, which may not be the whole job: never WRONG on that alone
         g = lambda k: _num(r.get(k)) or 0
         floor, walls = g("floor_sf"), g("wall_sf")
         around = max(g("floor_perimeter_lf"), g("ceiling_perimeter_lf"))
         sf = q * 9 if unit == "SY" else q
         what = f"{room}, {i['description'][:70]}: {q:,g} {unit}"
-        say = look if i.get("checked") or i.get("price_source") == "xactimate" else wrong
+        say = look if i.get("checked") or i.get("price_source") == "xactimate" or not sure else wrong
         if unit in ("SF", "SY") and floor and walls:
             every = floor + walls + (g("ceiling_sf") or floor)
             if sf > every * 3:
-                say.append(f"{what}, but every surface in {'the room' if r is not house else 'the house'} together is {every:,.0f} SF")
+                say.append(f"{what}, but every surface in {'the room' if sure else 'all the measured rooms'} together is {every:,.0f} SF")
             elif sure and not MORE.search(str(i.get("note") or "")) and (sf > every * 1.25 or (FLOORISH.search(i["description"]) and sf > floor * 1.4 + 15)):
                 big.append(f"{what} (floor {floor:,.0f} SF, walls {walls:,.0f} SF)")
         elif unit == "LF" and around and not RUNS.search(i["description"]):
             if q > around * 8 and q > 100:
-                say.append(f"{what}, but {'the room' if r is not house else 'the whole house'} is only {around:,.0f} LF around")
+                say.append(f"{what}, but {'the room is' if sure else 'all the measured rooms together are'} only {around:,.0f} LF around")
             elif sure and q > around * 2.2 + 10 and not MORE.search(str(i.get("note") or "")):
                 big.append(f"{what} (the room is {around:,.0f} LF around)")
     if big:
@@ -285,22 +308,34 @@ def find_image(path, folder) -> Path | None:
     name = re.split(r"[\\/]", str(path))[-1]
     for f in (p, folder / p, folder / name, folder / "sketch" / name, folder / "photos" / name):
         try:
-            if f.is_file():
+            if f.is_file() and _opens(f):
                 return f
         except OSError:
             pass
     return None
 
 
+@lru_cache(maxsize=None)
+def _opens(f: Path) -> bool:
+    """A web page saved as .jpg (a blocked store site) is not a picture."""
+    from PIL import Image
+    try:
+        with Image.open(f) as im:
+            im.load()
+        return True
+    except Exception:
+        return False
+
+
 def pictures(d, folder):
     look = []
     gone = [str(s.get("image")) for s in d.get("sketches") or [] if s.get("image") and not find_image(s["image"], folder)]
     if gone:
-        look.append(f"floor plan picture not found, so it is left out of the PDFs: {_some(gone)}")
+        look.append(f"floor plan picture not found (or not a picture), so it is left out of the PDFs: {_some(gone)}")
     gone = [str(s.get("picture") or s.get("image")) for s in d.get("selections") or []
             if (s.get("picture") or s.get("image")) and not find_image(s.get("picture") or s.get("image"), folder)]
     if gone:
-        look.append(f"selection picture not found, so it is left out: {_some(gone)}")
+        look.append(f"selection picture not found (or not a picture), so it is left out: {_some(gone)}")
     for s in d.get("sketches") or []:
         if s.get("rooms"):
             have = {k.strip().lower() for k in s["rooms"]}
@@ -318,7 +353,8 @@ NEVER = [(re.compile(r"amounts? includes? overhead", re.I), "the overhead and pr
          (re.compile(r"verify before sending|price estimated|not in forefront.s price history", re.I), "a note to ourselves"),
          (re.compile(r"\bmark-?up\b", re.I), "never mention markup")]
 SELF = re.compile(r"\b(TODO|TBD|FIXME|ask hunter|per hunter|hunter (said|says|to|wants)|confirm with hunter|placeholder|double.check|not sure)\b", re.I)
-OPTION = re.compile(r"\boptional\b|unless accepted|if (you )?(accepted|chosen|choose it|elected)|only included if|not included in the (total|base)|priced separately", re.I)
+OPTION = re.compile(r"\boptional\b|unless accepted|if (you )?(accepted|choose it)|only included if", re.I)
+MAYBE_OPTION = re.compile(r"if (chosen|elected)|not included in the (total|base)|priced separately", re.I)     # also said of other people's work
 
 
 def texts(d):
@@ -366,6 +402,8 @@ def wording(raw, d):
     if raw.get("accepted_options") is not None:
         if h := _hits(OPTION, texts(d), skip):
             wrong.append(f"the options are settled (accepted_options), but this still reads as optional: {_some(h)}")
+        if h := _hits(MAYBE_OPTION, texts(d), skip):
+            look.append(f"the options are settled: is this left over from one? {_some(h)}")
     elif not options:
         if h := _hits(OPTION, texts(d), skip):
             look.append(f"there are no options in this estimate, but this reads as optional: {_some(h)}")
@@ -437,10 +475,14 @@ def minimums(d, plist):
     add += [f"{say(r)} is short by at least ${r['minimum'] - r['labor_high']:,.2f}" for r in rows if r["status"] == "short"]
     if add:
         look.append(f"under the labor minimum with no labor minimum line: {_some(add, 12)}. Run labor_minimums.py for the lines to add")
+    if none := [say(r) for r in rows if r["status"] == "has one" and r["idle"]]:
+        look.append(f"labor minimum with no work of that trade on the estimate: {_some(none, 12)}")
+    if twice := [say(r) for r in rows if r["status"] == "has one" and r["lines"] > 1 and not d.get("units")]:
+        look.append(f"more than one labor minimum line for a trade (one per trade is enough): {_some(twice, 12)}")
     if dont := [say(r) for r in rows if r["status"] == "unknown"]:
         look.append(f"labor minimum not on the estimate and can't be worked out from what's on file, check by hand: {_some(dont, 12)}")
     off = [f"{say(r)} is ${r['line_total']:,.2f}, the math gives ${r['short']:,.2f}" for r in rows
-           if r["status"] == "has one" and r["short"] is not None and abs(r["short"] - r["line_total"]) > max(2, r["minimum"] * 0.05)]
+           if r["status"] == "has one" and r["short"] is not None and not r["idle"] and abs(r["short"] - r["line_total"]) > max(2, r["minimum"] * 0.05)]
     if off:
         look.append(f"labor minimum lines that don't match the labor on the estimate: {_some(off, 12)}")
     return look
@@ -456,7 +498,7 @@ def check(raw: dict, folder=None) -> tuple[list[str], list[str]]:
     except SystemExit as e:
         return [str(e)], []
     lines = [(s["name"], i) for s in d["sections"] for i in s.get("items") or []]
-    plist = str(raw.get("price_list") or "")
+    plist = str(raw.get("price_list") or "").strip().upper()
     wrong, look = [], []
     for w, k in (prices(d, lines, plist), quantities(d, lines), wording(raw, d)):
         wrong += w
@@ -472,13 +514,22 @@ def check(raw: dict, folder=None) -> tuple[list[str], list[str]]:
     return wrong, look
 
 
+def load(path: Path) -> dict:
+    """estimate.json, or a plain message when it isn't there or can't be read."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        print(f"WRONG: {path.name} can't be read: {e}", file=sys.stderr)
+        raise SystemExit(1) from None
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("estimate", type=Path)
     a = p.parse_args(argv)
     try:
         raw = json.loads(a.estimate.read_text(encoding="utf-8-sig"))
-    except ValueError as e:
+    except (OSError, ValueError) as e:
         print(f"WRONG: {a.estimate.name} can't be read: {e}")
         return 1
     wrong, look = check(raw, a.estimate.resolve().parent)

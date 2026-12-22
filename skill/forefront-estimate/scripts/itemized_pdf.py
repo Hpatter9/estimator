@@ -198,7 +198,7 @@ def _measures(r):
 def without_split(job) -> list[str]:
     """The lines with no material / labor split on file; the two columns print only when there are none."""
     from labor_minimums import material
-    plist = str(job.d.get("price_list") or "")
+    plist = str(job.d.get("price_list") or "").strip().upper()
     return list(OrderedDict.fromkeys(i["description"] for _, i in job.items() if job.ext(i) and material(i, plist) is None))
 
 
@@ -207,7 +207,7 @@ def material_split(job):
     from labor_minimums import material
     if without_split(job):
         return None
-    plist = str(job.d.get("price_list") or "")
+    plist = str(job.d.get("price_list") or "").strip().upper()
     return {id(i): round(float(i.get("quantity") or 0) * (material(i, plist) or 0) + 1e-9, 2) for _, i in job.items()}
 
 

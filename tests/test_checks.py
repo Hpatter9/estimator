@@ -424,3 +424,91 @@ def test_selection_picture_beside_the_estimate_file(tmp_path):
 def test_a_company_contact_is_not_in_the_file_name():
     from file_names import file_stem
     assert file_stem({"customer": "Sample Tap Room LLC, Attn: Jane Doe"}) == file_stem({"customer": "Sample Tap Room LLC"})
+
+
+# ---------------------------------------------------------------- second look
+
+def test_option_null_is_the_base_scope(tmp_path):
+    d = good()
+    d["sections"][0]["option"] = None
+    p, docs = build(tmp_path, d)
+    q, same = build(tmp_path, good())
+    assert p.returncode == 0 and "$0.00" not in p.stdout.split("Base Scope:")[1].split("\n")[0]
+    assert docs == same
+
+
+def test_a_web_page_saved_as_a_picture_is_left_out_and_said(tmp_path):
+    (tmp_path / "p.jpg").write_text("<html>blocked</html>")
+    d = good(selections=[{"title": "Vinyl plank", "fields": [["Brand", "Acme"]], "picture": "p.jpg"}], sketches=[{"title": "1st Floor", "image": "p.jpg"}])
+    p, docs = build(tmp_path, d)
+    assert p.returncode == 0, p.stderr
+    assert len(docs) == 4 and "selection picture not found" in p.stdout and "floor plan picture not found" in p.stdout
+
+
+@pytest.mark.parametrize("change,says", [
+    ({"selections": [{"title": "x", "fields": {"Brand": "Acme"}}]}, "list of pairs"),
+    ({"selections": [{"title": "x", "fields": [["Brand", "Acme", "extra"]]}]}, "list of pairs"),
+    ({"sketches": [{"title": "1st Floor", "image": "x.png", "rooms": ["Kitchen"]}]}, "sketches: rooms should be"),
+    ({"units": "false"}, "without quotes"),
+    ({"trades": [{"trade": "Drywall", "bullets": [{"text": "x"}]}]}, "plain text"),
+    ({"sections": [{"name": "Kitchen", "items": None}]}, "items should be a list"),
+])
+def test_more_shapes_that_would_crash_or_mislead(change, says):
+    assert says in wrong(good(**change))
+
+
+def test_a_file_that_cannot_be_read_gets_one_plain_line(tmp_path):
+    (tmp_path / "e.json").write_text("{\"customer\": \"x\",}")
+    for args in (["render.py", "e.json"], ["labor_minimums.py", "e.json"], ["compare_versions.py", "e.json", "e.json"], ["check_estimate.py", "gone.json"]):
+        p = subprocess.run([sys.executable, str(SCRIPTS / args[0]), *(str(tmp_path / a) for a in args[1:])], capture_output=True, text=True)
+        assert p.returncode == 1 and "can't be read" in p.stdout + p.stderr and "Traceback" not in p.stderr
+
+
+def test_prices_with_no_or_unknown_source_are_still_compared():
+    assert "priced $2,500.00" in wrong(with_items(outlet(2, **{}) | {"unit_price": 2500, "price_source": None}))
+    assert "priced $2,500.00" in wrong(with_items(outlet(2) | {"unit_price": 2500, "price_source": "guess"}))
+    assert "priced $2,500.00" in look(with_items(outlet(2) | {"unit_price": 2500, "price_source": "estimated"}))
+    assert "not in Forefront's history" in look(with_items(item("Unicorn trim", 5, 4, unit="LF", source="price_book")))
+    assert "price_list is blank" in look(good(price_list=""))
+
+
+def test_a_big_job_with_few_measured_rooms_is_not_called_wrong():
+    d = good()
+    d["sections"].append({"name": "Exterior", "option": "", "items": [item("Paint the siding", 9000, 1.9, "Painting", source="estimated"),
+                                                                      item("Fascia", 900, 6, "Painting", unit="LF", source="estimated")]})
+    assert "9,000 SF" in look(d)
+
+
+def test_other_peoples_separate_prices_do_not_stop_accepted_options():
+    d = good(accepted_options=[])
+    d["trades"][0]["note"] = "Glass is priced separately by your vendor."
+    assert "left over" in look(d)
+
+
+def test_labor_minimum_corners():
+    seal = item("Seal stud wall for odor control (shellac)", 100, 1, "Painting", source="price_book")
+    assert lm.trade_of(seal) == "" and xp.category_of(seal) == "PAINTING"
+    m = item("Electrical - Labor Minimum", 1, 250, "Electrical", "EA")
+    rows = lm.work_out(good(sections=[{"name": "Kitchen", "items": [outlet(2), m, m]}]))
+    assert rows[0]["lines"] == 2
+    assert "no electrical work" in "\n".join(lm.report(lm.work_out(good(sections=[{"name": "Kitchen", "items": [m]}]))))
+    assert "CAN'T BE CHECKED" in "\n".join(lm.report(lm.work_out(good(price_list="", sections=[{"name": "Kitchen", "items": [outlet(2)]}]))))
+    credit = lm.work_out(good(sections=[{"name": "Kitchen", "items": [outlet(-3)]}]))[0]
+    assert credit["line"]["unit_price"] == 300
+    assert "more than the unit price" in wrong(with_items(outlet(1, material=40)))
+
+
+def test_a_list_that_is_not_loaded_is_said(capsys):
+    assert pl.main(["outlet", "--list", LIST.lower()]) == 0
+    got = capsys.readouterr()
+    assert "25.00" in got.out and "isn't loaded" not in got.err
+    pl.main(["insulation", "--list", "NOPE8X_OCT26"])
+    assert "NOPE8X_OCT26 isn't loaded here" in capsys.readouterr().err
+
+
+def test_versions_keep_the_line_that_did_not_change():
+    a, b = good(), good()
+    a["sections"][0]["items"] = [outlet(2), outlet(3)]
+    b["sections"][0]["items"] = [outlet(3)]
+    c = cv.compare(a, b)
+    assert [x["line"] for x in c["rooms"][0]["removed"]] == ["Outlet or switch - Detach & reset, 2 EA"] and not c["rooms"][0]["changed"]

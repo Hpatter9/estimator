@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import re
 import sys
 from pathlib import Path
@@ -152,7 +151,12 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("."))
     ap.add_argument("--name", help="file name stem (default: the customer's last name)")
     a = ap.parse_args(argv)
-    data = apply_choice(json.loads(a.estimate.read_text(encoding="utf-8")))     # just what the customer picked, if he has
+    from check_estimate import load, shape
+    raw = load(a.estimate)
+    if bad := shape(raw):
+        print("\n".join("WRONG: " + b for b in bad), file=sys.stderr)
+        return 1
+    data = apply_choice(raw)     # just what the customer picked, if he has
     stem = safe(a.name) or file_stem(data)
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{stem} - Xactimate Entry Sheet.pdf"
