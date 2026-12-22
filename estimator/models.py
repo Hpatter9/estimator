@@ -27,6 +27,10 @@ class LineItem(BaseModel):
     customer_text: str = ""  # plain-English bullet for the customer estimate
     price_source: str = ""  # "history", "ai", "manual" - lets you see what to double-check
     printed_op: Optional[float] = None  # the O&P the source Xactimate printed on this line
+    line_no: Optional[int] = None  # a carrier estimate's own line number, and the amounts it printed on the line
+    rcv: Optional[float] = None
+    depreciation: Optional[float] = None
+    acv: Optional[float] = None
 
     @property
     def extended(self) -> float:
@@ -114,6 +118,8 @@ class Estimate(BaseModel):
     customer: str = ""
     address: str = ""
     claim_number: str = ""
+    carrier: str = ""  # set when the estimate is an insurance carrier's own
+    date_of_loss: str = ""
     loss_type: str = ""  # water, fire, mold, storm, remodel...
     price_list: str = ""
     estimate_date: date = Field(default_factory=date.today)
