@@ -12,7 +12,8 @@ Writes:
     <Last Name> - Itemized Estimate.pdf             Forefront's own room-by-room line items, our wording, floor plan in it
     <Last Name> - Material Selection Approval.pdf   only with --only selections: the owner's sign-off on finishes
 
-and prints the totals. The JSON format is in references/estimate_format.md.
+and prints the totals. First it runs the checks in check_estimate.py: a "WRONG" one stops it before any PDF is written,
+the "LOOK" ones are printed. The JSON format is in references/estimate_format.md.
 Money math: O&P is figured per line (like Xactimate), markup is applied per trade on the customer
 documents only, and the billing split rounds half-up with the last payment taking the remainder.
 """
@@ -151,6 +152,10 @@ def apply_choice(data: dict) -> dict:
     return d
 
 
+PRELIMINARY = ("Preliminary, before demolition. Quantities are based on what can be seen now and are settled once the damaged "
+               "materials are out.")
+
+
 class Job:
     def __init__(self, data: dict, company: dict):
         self.raw = data
@@ -168,6 +173,7 @@ class Job:
         # "units": true -> each option is a unit/area included in the total (one bid split by tenant),
         # not an optional add-on; an empty base scope is dropped.
         self.units = bool(data.get("units")) and bool(self.options)
+        self.preliminary = PRELIMINARY if data.get("preliminary") else ""
         when = data.get("date")
         self.date = date.fromisoformat(when) if when else date.today()
         self.quoted = self._quoted() if self.chosen and not self.units else None
@@ -253,6 +259,9 @@ class Job:
 def trade_key(t: str):
     base = t.split(" — ")[0]
     return (TRADE_ORDER.index(base) if base in TRADE_ORDER else len(TRADE_ORDER) - 1, t)
+
+
+Job.trade_key = staticmethod(trade_key)         # the Itemized Estimate prints trades in the same order
 
 
 # ---------------------------------------------------------------- flowables
@@ -510,6 +519,9 @@ def render_estimate(job: Job, company: dict, path: Path):
         f"Date: {job.date.month}/{job.date.day}/{job.date.year}"
     story = info_block([("Property", address_html(d.get("address"))), ("Customer", esc(d.get("customer"))),
                         ("Job", job_lines)], NAVY)
+    if job.preliminary:
+        story += [callout(f"<b>{esc(job.preliminary.split('. ')[0])}.</b> {esc(job.preliminary.split('. ', 1)[1])}"), Spacer(1, 8)]
+    show_payments = d.get("payment_schedule") is not False      # the Agreement always carries its payment table
 
     # packages: base, base + each option (when there are two or three), everything
     if not opts:
@@ -531,7 +543,7 @@ def render_estimate(job: Job, company: dict, path: Path):
         inner = [Paragraph(f"<b>{esc(name)}</b>", S("pn", fontSize=8.5, leading=10.5, **white)), Spacer(1, 4),
                  Paragraph(f"<b>{money(tot)}</b>", S("pt", fontSize=16 if len(packs) > 2 else 20, leading=22, **white)),
                  Spacer(1, 6)]
-        for b, amt in zip(billing, payments(tot, pcts)):
+        for b, amt in zip(billing, payments(tot, pcts)) if show_payments else ():
             inner += [Paragraph(f"<font color='#cfe0ee'>{esc(b['short'])} ({b['pct']:g}%)</font><br/><b>{money(amt)}</b>",
                                 S("pp", fontSize=7.5, leading=9.5, **white)), Spacer(1, 3)]
         cells.append(inner)
@@ -615,8 +627,8 @@ def render_estimate(job: Job, company: dict, path: Path):
     # Kept in one piece, so the heading, or the total and license lines, never sit on a page by themselves.
     story.append(KeepTogether([
         *exclusions(company, "estimate", agreement=False),
-        Spacer(1, 6), Paragraph(total_line + "Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
-                                      + ".", SMALL),
+        Spacer(1, 6), Paragraph(total_line + ("Payments are " + ", ".join(f"{b['pct']:g}% {b['short'].lower()}" for b in billing)
+                                                   + "." if show_payments else ""), SMALL),
         Paragraph(esc(company.get("license_line", "")), SMALL)]))
     make_doc(path, "Reconstruction Estimate", company).build(story)
     return scopes
@@ -640,7 +652,7 @@ def selection_flowables(sels: list, company: dict, initials: bool = False) -> li
                                  ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 5),
                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
         img_cell = ""
-        img = sel.get("image")
+        img = sel.get("picture") or sel.get("image")
         if img and Path(img).exists():
             img_cell = [Image(img, width=1.6 * inch, height=1.6 * inch, kind="proportional"),
                         Paragraph(esc(sel.get("caption", "")), S("cap", fontSize=6.5, textColor=MUTED))]
@@ -725,11 +737,22 @@ def render_agreement(job: Job, company: dict, path: Path):
 # Laid out like Forefront's real Xactimate exports (see xactimate_pdf.py).
 
 from xactimate_pdf import render_xactimate  # noqa: E402
-from itemized_pdf import render_itemized  # noqa: E402
+from itemized_pdf import render_itemized, without_split  # noqa: E402
 from file_names import file_stem  # noqa: E402
 
 
 # ---------------------------------------------------------------- main
+
+def with_pictures(data: dict, folder: Path) -> dict:
+    """The estimate with every picture's path made one that opens (check_estimate.find_image says where it looks)."""
+    from check_estimate import find_image
+    d = dict(data)
+    for k in ("sketches", "selections"):
+        if isinstance(d.get(k), list):
+            d[k] = [{**x, "image": str(find_image(x.get("picture") or x.get("image"), folder) or x.get("picture") or x.get("image") or ""), "picture": ""}
+                    if isinstance(x, dict) and (x.get("picture") or x.get("image")) else x for x in d[k]]
+    return d
+
 
 def wording_problems(data: dict) -> list[str]:
     """Customer wording that would be dropped, or that is missing so the raw item wording prints."""
@@ -757,6 +780,14 @@ def wording_problems(data: dict) -> list[str]:
     return out
 
 
+def undated_prices(data: dict) -> list[str]:
+    """Lines priced from the price book where it has no current price, only the median of every price ever charged."""
+    from price_lookup import BOOK, _read
+    book = {(r["description"].lower(), r["unit"].upper()) for r in _read(BOOK) if not r.get("now_price")}
+    return list(dict.fromkeys(i["description"] for s in data.get("sections", []) for i in s.get("items") or []
+                              if i.get("price_source") == "price_book" and (i["description"].lower(), str(i.get("unit") or "").upper()) in book))
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("estimate", type=Path)
@@ -765,8 +796,17 @@ def main(argv=None) -> int:
     p.add_argument("--company", type=Path, default=ASSETS / "company.json")
     a = p.parse_args(argv)
 
-    data = json.loads(a.estimate.read_text(encoding="utf-8"))
+    from check_estimate import check
+    folder = a.estimate.resolve().parent
+    data = json.loads(a.estimate.read_text(encoding="utf-8-sig"))
     company = json.loads(a.company.read_text(encoding="utf-8"))
+    wrong, look = check(data, folder)
+    if wrong:
+        for w in wrong:
+            print("WRONG: " + w, file=sys.stderr)
+        print("Nothing was rendered. Fix these in the estimate and run it again.", file=sys.stderr)
+        return 1
+    data = with_pictures(data, folder)
     job = Job(data, company)
     problems = [f"{s['name']}: '{i.get('description', '?')}' has no trade" for s, i in job.items() if not i.get("trade")]
     for msg in problems[:10] + wording_problems(data):
@@ -820,11 +860,19 @@ def main(argv=None) -> int:
         print(f"Owner is doing: {name}. Check that no trade's bullets still promise it.")
     if job.options and not job.units and "agreement" in wanted:
         print("Agreement: base price only. When the customer picks a package, set accepted_options and run this again.")
+    if data.get("material_labor") and "itemized" in wanted and (lost := without_split(job)):
+        print(f"The Itemized Estimate has no material and labor columns: {len(lost)} items have no known split. Put \"material\" (cost "
+              "per unit) on these: " + "; ".join(lost))
+    if undated := undated_prices(data):
+        print(f"{len(undated)} items priced from an old price of unknown date (not on the list, no current price in the price book): "
+              + "; ".join(undated[:12]))
+    for k in look:
+        print("LOOK: " + k)
     for f in written:
         print(f"-> {f}")
-    core = [f for f in written if not f.name.endswith(("Material Selection Approval.pdf", "Itemized Estimate.pdf"))]
-    if len(core) < 3 and wanted & {"estimate", "agreement", "xactimate"}:
-        print(f"Note: only {len(core)} of 3 documents written (--only {a.only}).")
+    core = [f for f in written if not f.name.endswith("Material Selection Approval.pdf")]
+    if len(core) < 4 and wanted & {"estimate", "agreement", "xactimate", "itemized"}:
+        print(f"Note: only {len(core)} of 4 documents written (--only {a.only}).")
     return 0
 
 

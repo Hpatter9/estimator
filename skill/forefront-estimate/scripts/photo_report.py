@@ -71,11 +71,20 @@ def load_photo(path: Path) -> tuple[bytes, tuple[int, int]]:
     return buf.getvalue(), img.size
 
 
+def shown_date(v) -> str:
+    """2026-09-28 as 9/28/2026, the way every other document writes it; anything else as given."""
+    try:
+        d = date.fromisoformat(str(v)[:10])
+        return f"{d.month}/{d.day}/{d.year}{str(v)[10:].replace('T', ' ')}"
+    except ValueError:
+        return str(v)
+
+
 def header_block(info: dict) -> Table:
     rows = [(k, info.get(f)) for k, f in [("Client:", "customer"), ("Property:", "address"),
                                           ("Claim Number:", "claim_number"), ("Date of Loss:", "date_of_loss"),
                                           ("Estimate:", "estimate_number"), ("Date:", "date")]]
-    data = [[Paragraph(f"<b>{k}</b>", CELL), Paragraph(escape(str(v)), CELL)] for k, v in rows if v]
+    data = [[Paragraph(f"<b>{k}</b>", CELL), Paragraph(escape(shown_date(v) if "Date" in k else str(v)), CELL)] for k, v in rows if v]
     t = Table(data, colWidths=[1.3 * inch, BODY_W - 1.3 * inch], hAlign="LEFT")
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                            ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("TOPPADDING", (0, 0), (-1, -1), 0)]))
@@ -108,7 +117,7 @@ def build(picks: dict, photo_dir: Path | None, estimate: dict, out_dir: Path, pe
             raise SystemExit(f"photo not found: {path}")
         data, size = load_photo(path)
         room = f"{e['room']}: " if e.get("room") else ""
-        sub = e.get("taken") or ""
+        sub = shown_date(e.get("taken") or "")
         parts = [Photo(data, size, cell_w, cell_h), Spacer(1, 3),
                  Paragraph(f"<font name='{FB}'>Photo {n}.</font> {escape(room + (e.get('caption') or ''))}", CAPTION)]
         if sub:

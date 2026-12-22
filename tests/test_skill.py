@@ -400,7 +400,7 @@ def test_price_lookup_shows_the_lists_labor_minimums_first(tmp_path, monkeypatch
     prices = [list_row("Electrical - Labor Minimum", 322.48), list_row("Heat, Vent, & Air Conditioning - Labor Minimum", 389.66)]
     out = lookup(tmp_path, monkeypatch, capsys, ["labor", "minimum", "--list", "CODE8X_OCT26"], book, prices)
     first, second = out.splitlines()[1:3]
-    assert first.startswith("Electrical - Labor Minimum") and "322.48" in first and "163.13" in first  # its history on the same line
+    assert first.endswith("  Electrical - Labor Minimum") and "322.48" in first and "163.13" in first  # its history on the same line
     assert "389.66" in second and "Electrical labor minimum" not in out
 
 
