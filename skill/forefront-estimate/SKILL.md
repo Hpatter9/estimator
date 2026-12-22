@@ -140,7 +140,8 @@ If no question would change a line, say so and carry on.
 
 ## 3. Price
 
-Open `references/pricing.md`. In short:
+Open `references/pricing.md`. Write the lines into `estimate.json` as you price them (`references/estimate_format.md`).
+In short:
 
 1. Look items up together, copy the description and unit exactly, and take the price from the job's market list:
    `python scripts/price_lookup.py "tape joint" "texture machine" "seal prime paint" --list CODE8X_OCT26`
@@ -159,7 +160,7 @@ Open `references/pricing.md`. In short:
 
 1. **Wording**: open `references/house_style.md`. Give every line a `trade`, then one `trades` entry per trade with
    plain bullets and the standard note where one applies.
-2. **estimate.json**: open `references/estimate_format.md`. Fill `level`, `type_of_estimate`, `price_list`,
+2. **Finish estimate.json**: fill `level`, `type_of_estimate`, `price_list`,
    `claim_number`, `rooms` whose names match the section names exactly, and `sketches` with each room's place on the
    plan (check each shading with `scripts/highlight_room.py`).
 3. **Check**: `python scripts/check_estimate.py estimate.json`. Fix every `WRONG:` line; render.py refuses to build
