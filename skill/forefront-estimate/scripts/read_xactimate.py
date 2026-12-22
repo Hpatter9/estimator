@@ -343,6 +343,7 @@ CARRIERS = ["State Farm", "American Family", "Sedgwick", "Country Financial", "L
 NUMBERED = re.compile(r"^(?:\*\s*)?(?P<n>\d+)\.\s+(?P<rest>.*[A-Za-z].*)$")  # not a note's wrapped date, "2026. *"; "* 41." is a bid
 # Quantity and unit are joined ("35.14SF"); a price can carry a mark ("0.83*", "3,179.31EN").
 AMOUNTS = re.compile(r"(?P<qty>-?[\d,]+\.\d\d)\s*(?P<unit>[A-Z]{2})\s+(?P<nums>[-(\d].*|[A-Z][A-Z.\s]+)$")
+PAGE_FOOT = re.compile(r"\bPage:\s*\d+$")
 STATUS = re.compile(r"^(?:PER ESTIMATE|INCL|INCLUDED|OPEN|OPEN ITEM|REVISED|BID ITEM|PAID|DENIED)\.?$", re.I)
 COTALITY_ITEM = re.compile(r"^(?P<n>\d+)\s+(?P<desc>\S.*?)\s+(?P<qty>-?[\d,]+(?:\.\d+)?)\s+\$\s?(?P<price>[\d,]+\.\d+)\s+"
                            r"(?P<unit>[A-Z](?:\s?[A-Z]){0,2})\s+(?P<nums>(?:\(?-?\$?\s?\(?-?[\d,]+\.\d\d\)?\s*){5})$")
@@ -389,6 +390,15 @@ def parse_carrier(path: Path, pages: list[list[Line]], text: str, kind: str) -> 
         if i.rcv and abs(want - i.rcv) > 0.06:
             result.notes.append(f"Line {i.line_no}: {i.quantity:g} {i.unit} x {i.unit_price:,.2f} + tax + O&P is {want:,.2f}, "
                                 f"but the carrier printed {i.rcv:,.2f}.")
+    numbers = sorted(i.line_no for i in items if i.line_no)
+    gone = [n for n in range(numbers[0], numbers[-1]) if n not in set(numbers)] if numbers else []
+    twice = sorted({n for n in numbers if numbers.count(n) > 1})
+    if gone:
+        result.notes.append((f"Line number {gone[0]} isn't" if len(gone) == 1 else f"Line numbers {', '.join(map(str, gone[:15]))}{' and more' if len(gone) > 15 else ''} aren't")
+                            + " on it. The totals tie without that: "
+                            "most likely the adjuster deleted it.")
+    if twice:
+        result.notes.append(f"Line numbers {', '.join(map(str, twice))} are on it more than once: name the room when you quote one.")
     per = [i for i in items if "PER ESTIMATE" in i.note]
     if per:
         paid = [i for i in items if i.rcv]
@@ -465,6 +475,21 @@ def _amounts(m: re.Match, op: bool, dep: bool) -> dict | None:
     taken = _money(rest[0]) if len(rest) == 2 else 0.0
     return out | {"unit_price": _money(price), "tax": _money(tax), "printed_op": _money(mid[0]) if op else None,
                   "rcv": rcv, "depreciation": taken, "acv": _money(rest[-1]) if rest else rcv}
+
+
+def _inline(rest: str, op: bool, dep: bool) -> tuple[re.Match | None, dict | None]:
+    """The amounts beside a description. The words can hold a size of their own ("Window blind - 7.10 SF"), so the ones
+    that multiply out win."""
+    first, at = (None, None), 0
+    while m := AMOUNTS.search(rest, at):
+        if a := _amounts(m, op, dep):
+            if abs(a["quantity"] * a["unit_price"] + a["tax"] + (a["printed_op"] or 0) - a["rcv"]) <= 0.06:
+                return m, a
+            first = first if first[0] else (m, a)
+        at = m.start() + 1
+        while at < len(rest) and rest[at] in "0123456789,.":        # never the tail of the same number
+            at += 1
+    return first
 
 
 def _carrier_items(pages: list[list[Line]], result: ParseResult) -> None:
@@ -552,7 +577,7 @@ def _carrier_items(pages: list[list[Line]], result: ParseResult) -> None:
                     close(*got)
                 in_table = False
                 continue
-            if not in_table or ln.size < 8.5 or t.startswith("CONDITION"):
+            if not in_table or ln.size < 8.5 or t.startswith("CONDITION") or PAGE_FOOT.search(t):
                 continue
             gap, last_top = ln.top - last_top, ln.top
             if waiting and (m := AMOUNTS.match(t)) and (a := _amounts(m, op, dep)):
@@ -562,8 +587,7 @@ def _carrier_items(pages: list[list[Line]], result: ParseResult) -> None:
                 if waiting:
                     lost.append(waiting[0])
                     waiting = None
-                inline = AMOUNTS.search(m["rest"]) if one else None
-                a = _amounts(inline, op, dep) if inline else None
+                inline, a = _inline(m["rest"], op, dep) if one else (None, None)
                 if a:
                     add(int(m["n"]), m["rest"][:inline.start()].strip(), a, group)
                     kind = "item"
@@ -701,7 +725,7 @@ def to_json(result: "ParseResult") -> dict:
         "sections": [{"name": s.name, "option": s.option, "items": [item_json(i, op_pct) for i in s.items]}
                      for s in est.sections],
         "check": result.report(), "printed_total": result.printed_total,
-    }
+    } | ({"problem": problem} if (problem := result.problem()) else {})
 
 
 if __name__ == "__main__":

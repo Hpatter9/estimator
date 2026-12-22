@@ -128,7 +128,7 @@ def to_json(result: "ParseResult") -> dict:
         "sections": [{"name": s.name, "option": s.option, "items": [item_json(i, op_pct) for i in s.items]}
                      for s in est.sections],
         "check": result.report(), "printed_total": result.printed_total,
-    }
+    } | ({"problem": problem} if (problem := result.problem()) else {})
 
 
 if __name__ == "__main__":

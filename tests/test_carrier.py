@@ -109,6 +109,16 @@ def test_columns_with_condition_and_dep_percent(tmp_path):
     assert not r.problem() and (i.tax, i.rcv, i.depreciation, i.acv) == (2, 122.4, 40, 82.4)
 
 
+def test_a_size_in_the_words_and_a_page_foot(tmp_path):
+    p = pdf(tmp_path / "a.pdf", COVER, ["#Bath", "DESCRIPTION QUANTITY UNIT PRICE TAX RCV DEPREC. ACV", "1. Window blind - up to 7.10 SF 2.00 EA 50.00 0.00 100.00 (0.00) 100.00",
+            "Date: 1/5/2026 9:00 AM Page: 5"], ["CONTINUED - Bath", "DESCRIPTION QUANTITY UNIT PRICE TAX RCV DEPREC. ACV", "3. Baseboard 20.00 LF 5.00 0.00 100.00 (0.00) 100.00",
+            "Totals: Bath 0.00 200.00 0.00 200.00", "Line Item Totals: 00-TEST-100 0.00 200.00 0.00 200.00"])
+    r = load("read_xactimate").parse_xactimate(p)
+    blind, base = r.estimate.sections[0].items
+    assert not r.problem() and (blind.quantity, blind.unit_price, blind.description, blind.note) == (2, 50, "Window blind - up to 7.10 SF", "")
+    assert any("Line number 2 isn't on it" in n for n in r.notes)
+
+
 def test_what_isnt_a_line_item_estimate(tmp_path):
     code, said = run("read_xactimate.py", pdf(tmp_path / "s.pdf", ["Summary of Loss", "Line Item Total 5,000.00", "Net Claim 4,000.00"]))
     assert code == 1 and "COULD NOT READ" in said
@@ -221,6 +231,62 @@ def test_cotality_prices_arent_compared():
     assert not c["priced_low"] and not c["price_month"]["items"] and any("Cotality" in w for w in c["warnings"])
 
 
+def pair(ours, theirs, **kw):
+    """{room: lines} on each side, compared."""
+    side = lambda rooms, price_list: {"price_list": price_list, "overhead_pct": 10, "profit_pct": 10, "sections": [{"name": r, "items": i} for r, i in rooms.items()]}
+    return load("compare_estimates").compare(side(ours, "CODE8X_NOV26"), side(theirs, "CODE28_NOV26"), kw.get("aliases"))
+
+
+def test_one_line_for_the_whole_house_answers_every_room():
+    c = pair({r: [mine("Final cleaning", q, "SF", .3)] for r, q in (("Kitchen", 100), ("Bath", 50), ("Den", 60))}, {"Main Level": [line(1, "Final cleaning", 160, "SF", .3)]})
+    assert [x["room"] for x in c["covered_differently"]] == ["Kitchen", "Bath"] and [x["room"] for x in c["missing_from_theirs"]] == ["Den"]     # 160 SF runs out
+    assert [x["their_quantity"] for x in c["covered_differently"]] == [100, 50]
+
+
+def test_remove_and_replace_against_two_lines():
+    ours = {"Kitchen": [mine("R&R Baseboard", 100, "LF", 5), mine("R&R Smoke detector", 1, "EA", 80)]}
+    c = pair(ours, {"Kitchen": [line(1, "Remove Baseboard", 100, "LF", .6), line(2, "Baseboard", 40, "LF", 4.4), line(3, "Remove Smoke detector", 1, "EA", 10)]})
+    assert (c["short"][0]["ask_quantity"], c["short"][0]["ask_total"]) == (60, 316.8)      # 600 less the 283.20 they pay
+    assert [x["why"] for x in c["covered_differently"]] == ["theirs doesn't have the install part"]
+    c = pair(ours, {"Kitchen": [line(1, "Remove Baseboard", 100, "LF", .6)]})
+    assert c["removed_not_put_back"][0]["ask"][0]["description"] == "R&R Baseboard"
+    c = pair(ours, {"Kitchen": [line(1, "Remove Baseboard", 100, "LF", .6), line(2, "Baseboard", 100, "LF", 3)]})
+    assert not c["short"] and (c["priced_low"][0]["their_price"], c["priced_low"][0]["ask_total"]) == (3.6, 140)
+
+
+def test_an_estimate_against_itself_has_nothing_to_ask():
+    both = [mine("R&R Vinyl plank", 100, "SF", 6), mine("Vinyl plank", 15, "SF", 5), mine("Remove Carpet", 80, "SF", .4), mine("Carpet", -5, "SF", 3), mine("Carpet", 80, "SF", 3)]
+    c = pair({"Kitchen": both}, {"Kitchen": [line(n, i["description"], i["quantity"], "SF", i["unit_price"]) for n, i in enumerate(both, 1)]})
+    assert not any(c[k] for k in ("missing_from_theirs", "short", "priced_low", "covered_differently", "theirs_higher"))
+
+
+def test_a_line_with_no_money_isnt_paid():
+    c = pair({"Kitchen": [mine("Carpet", 100, "SF", 3)]}, {"Kitchen": [line(1, "Carpet", 100, "SF", 0, note="OPEN ITEM")]})
+    assert "no money on it (OPEN ITEM)" in c["covered_differently"][0]["why"]
+
+
+def test_rooms_of_different_kinds_never_match():
+    match = load("compare_estimates").match_rooms
+    assert match(["Hallway", "Bedroom"], ["Hall Bathroom", "Bedroom Closet"], {})[0] == {}
+    assert match(["Laundry", "Main Bath"], ["Laundry room", "Bathroom"], {})[0] == {"Laundry room": "Laundry", "Bathroom": "Main Bath"}
+    assert match(["Primary Bath"], ["Master"], {"primary bath": "Master"})[0] == {"Master": "Primary Bath"}
+    c = pair({"Hallway": [mine("Carpet", 1, "SF", 3)]}, {"Hall 1": [line(1, "Carpet", 1, "SF", 3)]}, aliases={"Halway": "Hall 1"})
+    assert any("Halway" in w and "isn't a room on our estimate" in w for w in c["warnings"])
+
+
+def test_building_materials_arent_mitigation():
+    c = pair({"Bath": [mine("1/2\" moisture resistant drywall", 50, "SF", 3)]}, {"Bath": [line(1, "1/2\" moisture resistant drywall", 50, "SF", 3), line(2, "Moisture meter check", 1, "EA", 50)]})
+    assert [x["line"] for x in c["not_reconstruction"]] == [2] and not c["missing_from_theirs"]
+
+
+def test_a_read_that_didnt_tie_isnt_compared(tmp_path):
+    ours = tmp_path / "ours.json"
+    ours.write_text(json.dumps(OURS))
+    run("read_xactimate.py", two_line(tmp_path / "a.pdf", total="1,900.00"), "--json", tmp_path / "bad.json")
+    code, said = run("compare_estimates.py", ours, tmp_path / "bad.json")
+    assert code == 1 and "can't be compared" in said
+
+
 # ---------------------------------------------------------------- the supplement
 
 YES = dict.fromkeys(("existed", "photo", "caused", "unpaid", "like_for_like", "confirmed"), "yes")
@@ -283,6 +349,13 @@ def test_nothing_unproven_goes_out(tmp_path):
     (lambda d: d["items"][0].update(description="Dehumidifier"), "isn't reconstruction"),
     (lambda d: d.update(conceding=[{"text": "Paint"}]), "does Hunter agree"),
     (lambda d: d.update(op_request={"base": 1000, "trades": ["painting"]}), "don't ask for O&P"),
+    (lambda d: d.update(op_request={"base": 1000, "trades": ["painting", "drywall", "tile"], "lines": [40]}), "carries its own O&P"),
+    (lambda d: d["items"][1]["carrier_lines"][0].pop("rcv"), "has no rcv"),
+    (lambda d: d["items"][0].update(replaces=[{"line": "40", "rcv": 114}]), "come off twice"),
+    (lambda d: d["items"].append(dict(d["items"][0])), "already asks for this"),
+    (lambda d: d["items"][0].update(quantity=-2), "below zero"),
+    (lambda d: d["items"][0].update(unit_price=0, price_from="carrier"), "no unit price"),
+    (lambda d: d.update(date="1/15/2026"), "must look like"),
 ])
 def test_what_stops_it(tmp_path, change, why):
     d = supplement()
@@ -298,4 +371,5 @@ def test_a_bid_takes_the_place_of_their_lines(tmp_path):
     d = supplement()
     for i in d["items"][:2]:
         i["replaces"] = [{"line": 50, "rcv": 300}]
-    assert any("already replaced" in s for s in m.review(d)[0])
+    d["items"][1]["action"] = "add"
+    assert any("come off twice" in s for s in m.review(d)[0])

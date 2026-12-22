@@ -92,12 +92,17 @@ def review(d: dict) -> tuple[list[str], list[str]]:
         stop.append("customer is blank")
     if not (d.get("carrier") or {}).get("claim_number"):
         stop.append("carrier.claim_number is blank")
-    if not str(d.get("number") or "").isdigit():
+    if not str(d.get("number") or "").isdigit() or not int(d["number"]):
         stop.append("number must be the round: 1 for the first request, 2 for the next")
-    items = asking(d)
+    try:
+        dt.date.fromisoformat(d["date"]) if d.get("date") else None
+    except (TypeError, ValueError):
+        stop.append(f"date {d['date']!r} must look like 2026-01-15")
+    items, prices = asking(d), not d.get("no_prices")
     if not items and not d.get("op_request"):
         stop.append("nothing in items is open, so there is nothing to ask for")
-    seen: dict = {}
+    seen: dict = {}         # their line -> the item that already changes, removes or replaces it
+    asked: dict = {}
     for n, i in enumerate(d.get("items") or [], 1):
         what = f"item {n} ({i.get('room') or 'no room'}: {i.get('description') or 'no description'})"
         status = i.get("status") or "open"
@@ -119,12 +124,25 @@ def review(d: dict) -> tuple[list[str], list[str]]:
         if action in ("change", "remove") and not i.get("carrier_lines"):
             stop.append(f"{what}: a {action} needs carrier_lines, the lines on their estimate it is about")
         if action != "remove":
-            if i.get("price_from") != "carrier" and not float(i.get("unit_price") or 0) and not d.get("no_prices"):
+            if float(i.get("quantity") or 0) < 0 or float(i.get("unit_price") or 0) < 0:
+                stop.append(f"{what}: quantity and price can't be below zero. To take a line off, use remove")
+            if not float(i.get("unit_price") or 0) and prices:
                 stop.append(f"{what}: has no unit price")
-            for c in i.get("replaces") or []:
-                if c.get("line") in seen:
-                    stop.append(f"{what}: line {c['line']} is already replaced by {seen[c['line']]}")
-                seen[c.get("line")] = what
+        if action != "add" and i.get("replaces"):
+            stop.append(f"{what}: replaces is only for an add. A {action} names their line in carrier_lines")
+        key = (str(i.get("room")).strip().lower(), str(i.get("description")).strip().lower(), action)
+        if action == "add" and key in asked:
+            stop.append(f"{what}: item {asked[key]} already asks for this in the same room. Put them on one line")
+        asked.setdefault(key, n)
+        for c in (i.get("replaces") if action == "add" else i.get("carrier_lines")) or []:      # their price for these comes off
+            if prices and c.get("rcv") in (None, ""):
+                stop.append(f"{what}: their line {c.get('line') or '(no number)'} has no rcv, so the difference would come out wrong. It's in the carrier's JSON")
+            if not c.get("line"):
+                stop.append(f"{what}: one of their lines has no line number")
+            elif str(c["line"]) in seen:
+                stop.append(f"{what}: line {c['line']} is already changed, removed or replaced by {seen[str(c['line'])]}, so its price would come off twice")
+            else:
+                seen[str(c["line"])] = what
         checks = i.get("checks") or {}
         ok = i.get("hunter_ok") is True
         for key, q in CHECKS.items():
@@ -137,7 +155,7 @@ def review(d: dict) -> tuple[list[str], list[str]]:
                 ask.append(f"{what}: {q}")
             elif a == "no" and not ok:
                 ask.append(f"{what}: the answer to \"{q}\" is no. Leave it out, or does Hunter want it in anyway?")
-        if action != "remove" and not i.get("their_own_mismatch") and str(checks.get("photo") or "").lower() == "yes" and not i.get("photos"):
+        if action != "remove" and not (action == "change" and i.get("their_own_mismatch")) and str(checks.get("photo") or "").lower() == "yes" and not i.get("photos"):
             stop.append(f"{what}: says a photo shows it, but photos is empty. Give the numbers from the photo report")
         if i.get("asked_before") and not i.get("new_evidence"):
             stop.append(f"{what}: they already refused this. Say what's new in new_evidence, or leave it out")
@@ -149,8 +167,10 @@ def review(d: dict) -> tuple[list[str], list[str]]:
     if op := d.get("op_request"):
         if len(op.get("trades") or []) < 3:
             stop.append("op_request: name the trades left in the approved scope. With one or two, don't ask for O&P")
-        if not float(op.get("base") or 0):
+        if prices and float(op.get("base") or 0) <= 0:
             stop.append("op_request: base is the approved work without O&P, from compare_estimates.py")
+        if both := [str(n) for n in op.get("lines") or [] if str(n) in seen]:
+            stop.append(f"op_request: line {', '.join(both)} is also changed, replaced or removed by an item, which carries its own O&P. Take it out of lines and out of base")
     if any(i.get("photos") for i in items) and not d.get("photo_report"):
         stop.append("photo_report is blank. A supplement always goes with a photo report, never a CompanyCam link")
     if re.search(r"companycam\.com", json.dumps(d), re.I):
@@ -197,6 +217,8 @@ def render(d: dict, company: dict, path: Path) -> dict:
              Spacer(1, 9)]
     how = ["<b>Supplement items are in bold.</b> Lines in regular type are already on your estimate. They are here for reference, with your line numbers, "
            "and are not in the supplement total."]
+    if prices and any((i.get("action") or "add") != "add" or i.get("replaces") for i in items):
+        how.append("Where we change or replace one of your lines, only the difference is asked for.")
     if carrier.get("agreed"):
         how.append("These are changes to the agreed estimate. Nothing else on it changes.")
     if d.get("photo_report"):
@@ -238,7 +260,7 @@ def render(d: dict, company: dict, path: Path) -> dict:
             v, action = m.line(i), i.get("action") or "add"
             any_tax = any_tax or v["tax"] > 0
             verb = {"add": "", "change": "Change to: ", "remove": "Remove: "}[action]
-            what = [Paragraph(f"{number}. {verb}{esc(ours(i))}", PB)]
+            what = [Paragraph(f"{number}. {verb}{esc(ours(i) if action != 'remove' else i['description'])}", PB)]
             tail = ". ".join(t for t in (str(i["reason"]).strip().rstrip("."), photos(i), f"Bid from {i['bid']} attached" if i.get("bid") else "") if t) + "."
             what.append(Paragraph(esc(tail), WHY))
             first = len(rows)
@@ -276,7 +298,7 @@ def render(d: dict, company: dict, path: Path) -> dict:
     if request:
         trades = [str(t) for t in request["trades"]]
         body = [header("Overhead and profit", money(op_amount) if prices else "")]
-        lead = f"<b>Add {m.pct / 2:g}% overhead and {m.pct / 2:g}% profit"
+        lead = f"<b>Add {float(d.get('overhead_pct', 10)):g}% overhead and {float(d.get('profit_pct', 10)):g}% profit"
         body.append(Paragraph(lead + (f" on {money(float(request['base']))} of approved work: {money(op_amount)}.</b>" if prices else " to the approved work.</b>"), P))
         body.append(Spacer(1, 3))
         body.append(Paragraph(esc(f"The approved scope takes {len(trades)} trades: {', '.join(trades[:-1])} and {trades[-1]}. "
@@ -319,6 +341,9 @@ def main() -> int:
     for s in ANSWERS[1:]:
         if these := [i for i in old if i.get("status") == s]:
             print(f"{s.capitalize()}, not on this request: " + "; ".join(f"{i.get('room')}: {i.get('description')}" + (f" ({i['answer']})" if i.get("answer") else "") for i in these))
+    report = d.get("photo_report")
+    if report and not any((f / Path(report).name).exists() for f in (a.json.parent, a.out)):
+        print(f"! {Path(report).name} isn't beside supplement.json or in the output folder. Make it, and attach it, before this goes out.")
     if stop or ask:
         print("Nothing was written." + ("" if stop else " When Hunter has answered, put his answers in checks (or \"hunter_ok\": true on the item) and run it again."))
         return 1
@@ -329,7 +354,7 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{file_stem(d)} - Supplement Request {int(d['number'])}.pdf"
     t = render(d, company, path)
-    print(f"Wrote {path}\n{t['count']} items" + ("" if d.get("no_prices") else f", {money(abs(t['items']))}" + (f" + O&P {money(t['op'])}" if t["op"] else "")
+    print(f"Wrote {path}\n{t['count']} item{'' if t['count'] == 1 else 's'}" + ("" if d.get("no_prices") else f", {'-' if t['items'] < 0 else ''}{money(abs(t['items']))}" + (f" + O&P {money(t['op'])}" if t["op"] else "")
                                                   + f". Total supplement requested {'-' if t['total'] < 0 else ''}{money(abs(t['total']))}"))
     return 0
 

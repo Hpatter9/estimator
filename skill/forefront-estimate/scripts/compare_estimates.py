@@ -83,6 +83,7 @@ KINDS = [(k, re.compile(p)) for k, p in [
     ("dishwasher", r"dishwasher"),
     ("sink", r"\bsink\b"),
     ("toilet accessory", r"toilet paper"),
+    ("toilet flange", r"toilet flange|wax ring"),
     ("toilet", r"toilet"),
     ("backsplash", r"backsplash|mosaic"),
     ("countertop deck", r"subdeck"),
@@ -141,7 +142,7 @@ BACK = FLOORS | {"tile membrane", "cement board", "carpet pad", "baseboard", "co
 SWAPS = [FLOORS, {"baseboard", "cove base"}, {"vanity", "base cabinets"}]
 NOT_RECON = [("mitigation", re.compile(r"mitigation|water extract|remediation|dehumidif|air mover|air scrub|drying|\bdry ?out|"
                                        r"equipment (setup|decon)|monitoring|emergency service|anti-?microbial|wet carpet|"
-                                       r"bag for disposal|negative air|moisture|\bcat(egory)? ?[23]\b", re.I)),
+                                       r"bag for disposal|negative air|moisture (meter|check|test|map|content|reading|inspect|monitor)|\bcat(egory)? ?[23]\b", re.I)),
              ("contents", re.compile(r"pack ?-?out|storage vault|contents? (inventory|storage)|pack and move", re.I)),
              ("abatement", re.compile(r"abatement|asbestos|lead (test|paint removal)", re.I))]
 # What carriers usually answer, so the reason is ready or the line is left out. A warning, not a rule.
@@ -217,11 +218,19 @@ def qty(v: float) -> str:
 
 def load(path: Path) -> dict:
     if path.suffix.lower() != ".pdf":
-        return json.loads(path.read_text(encoding="utf-8"))
+        d = json.loads(path.read_text(encoding="utf-8"))
+        bad = d.get("problem") or (d["check"] if d.get("check") not in (None, "all room totals match") else "")
+        if bad:
+            raise SystemExit(f"{path.name}: read_xactimate.py couldn't make this one tie, so it can't be compared: {bad}")
+        if not any(s.get("items") for s in d.get("sections") or []):
+            raise SystemExit(f"{path.name} has no lines in it, so there is nothing to compare.")
+        return d
     from read_xactimate import parse_xactimate, to_json
     r = parse_xactimate(path)
     if problem := r.problem():
         raise SystemExit(f"{path.name}: {problem}")
+    for note in r.notes:
+        print(f"! {path.name}: {note}")
     return to_json(r)
 
 
@@ -237,7 +246,11 @@ def lines_of(d: dict) -> list[dict]:
     pct = float(d.get("overhead_pct") or 0) + float(d.get("profit_pct") or 0)
     out = []
     n = 0
+    units: dict = defaultdict(set)      # one bid split by unit: "Bathroom" in Unit 1 isn't "Bathroom" in Unit 2
+    for s in d.get("sections", []) if d.get("units") else []:
+        units[norm(s["name"])].add(s.get("option") or "")
     for s in d.get("sections", []):
+        name = f"{s['option']} - {s['name']}" if s.get("option") and len(units[norm(s["name"])]) > 1 else s["name"]
         if s.get("option") and not d.get("units"):
             continue
         for i in s.get("items", []):
@@ -251,11 +264,12 @@ def lines_of(d: dict) -> list[dict]:
             total = float(i["rcv"]) if i.get("rcv") is not None else r2(ext + tax + op)
             does, item = split_action(i["description"])
             words = f"{s['name']} {i['description']} {i.get('group') or ''}" + (f" {i.get('note')}" if "*" in i["description"] else "")
-            out.append({"line": i.get("line_no") or n, "room": WHOLE if whole_job(s["name"], d) else s["name"],
+            out.append({"line": i.get("line_no") or n, "room": WHOLE if whole_job(s["name"], d) else name,
                         "description": i["description"], "item": item, "kind": kind_of(item), "does": does, "quantity": q,
                         "unit": str(i.get("unit") or "").upper(), "unit_price": p, "tax": tax, "op": float(op), "total": total,
                         "note": i.get("note") or "", "coats": coats(i["description"]),
-                        "per_estimate": "PER ESTIMATE" in (i.get("note") or ""),
+                        "per_estimate": "PER ESTIMATE" in (i.get("note") or ""), "ext": ext,
+                        "unpaid": q > 0 and not total,
                         "other": next((k for k, pat in NOT_RECON if pat.search(words)), "")})
     return out
 
@@ -266,12 +280,16 @@ def match_rooms(ours: list[str], theirs: list[str], aliases: dict) -> tuple[dict
         return re.sub(r"\bbed room\b", "bedroom", re.sub(r"\b(the|area)\b", "", norm(s))).replace("primary", "master").strip()
 
     def words(s):
-        return {re.sub(r"way$|s$", "", w) for w in re.split(r"[\s/&]+", key(s)) if w and w != "room"}
+        return {re.sub(r"(?<=bath)room$|way$|s$", "", w) for w in re.split(r"[\s/&]+", key(s)) if w and w != "room"}
+
+    def nouns(s):       # what kind of room it is: "Hall Bathroom" is a bath and "Bedroom Closet" a closet
+        parts = [[w for w in re.split(r"\s+", p) if w and w != "room" and not re.search(r"\d", w)] for p in re.split(r"[/&]| and ", key(s))]
+        return {re.sub(r"(?<=bath)room$|way$|s$", "", p[-1]) for p in parts if p}
 
     given = {}
     for a, b in aliases.items():
         for x in ([b] if isinstance(b, str) else b):
-            given[norm(x)] = a
+            given[norm(x)] = next((o for o in ours if norm(o) == norm(a)), a)
     out = {}
     for t in theirs:
         if norm(t) in given:
@@ -280,7 +298,7 @@ def match_rooms(ours: list[str], theirs: list[str], aliases: dict) -> tuple[dict
             out[t] = same[0]
     left = [o for o in ours if o not in out.values()]
     scored = sorted(((len(words(o) & words(t)) / len(words(o) | words(t)), o, t) for o in left for t in theirs
-                     if t not in out and words(o) | words(t)
+                     if t not in out and nouns(o) & nouns(t)
                      and {w for w in words(o) if w.isdigit()} == {w for w in words(t) if w.isdigit()}), reverse=True)
     for score, o, t in scored:
         ties = [x for x in scored if x[0] == score and (x[1] == o) != (x[2] == t)]
@@ -295,10 +313,15 @@ def group(lines: list[dict]) -> "OrderedDict[tuple, dict]":
     """One entry per room and item, with the same item on several lines added up."""
     out: OrderedDict = OrderedDict()
     for l in lines:
-        g = out.setdefault((l["room"], l["kind"], l["does"], norm(l["item"]), l["unit"]), {**l, "lines": [], "quantity": 0.0, "tax": 0.0, "op": 0.0, "total": 0.0})
+        g = out.setdefault((l["room"], l["kind"], l["does"], norm(l["item"]), l["unit"]), {**l, "lines": [], "quantity": 0.0, "tax": 0.0, "op": 0.0, "total": 0.0, "ext": 0.0,
+                                                                                                   "prices": set()})
         g["lines"].append(l["line"])
-        for k in ("quantity", "tax", "op", "total"):
+        g["prices"].add(l["unit_price"])
+        for k in ("quantity", "tax", "op", "total", "ext"):
             g[k] = round(g[k] + l[k], 2)
+        g["unpaid"] = not g["total"] and g["quantity"] > 0
+        if len(g["prices"]) > 1 and g["quantity"]:      # the same item at two prices: the average is what it comes to
+            g["unit_price"] = round(g["ext"] / g["quantity"], 4)
     return out
 
 
@@ -312,6 +335,7 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
     ours, theirs = lines_of(a), lines_of(b)
     names = lambda ls: list(dict.fromkeys(l["room"] for l in ls if l["room"] != WHOLE and not l["other"]))
     rooms, ours_only, theirs_only = match_rooms(names(ours), names(theirs), aliases or {})
+    names_b = names(theirs)
     for l in theirs:
         l["their_room"], l["room"] = l["room"], rooms.get(l["room"], l["room"])
 
@@ -336,6 +360,7 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
         return [g for g in side.values() if g["room"] == room and g["kind"] == kind]
 
     used: set = set()        # their groups that answer one of ours
+    left = {k: t["quantity"] for k, t in B.items()}     # a line for the whole house answers several of our rooms, until it runs out
     paid_rooms = {g["room"] for g in B.values()}
 
     is_exact = lambda g, t: (t["room"] == g["room"] and t["kind"] == g["kind"] and t["does"] & g["does"] and t["unit"] == g["unit"]
@@ -351,22 +376,47 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
             cand = [(k, t) for k, t in cand if k not in taken]
         where = ""
         if not cand:        # on a level, on the whole job, or in a room of theirs that ours doesn't have
-            cand = [(k, t) for k, t in B.items() if t["kind"] == g["kind"] and meets(g, t) and k not in used and k not in taken
+            cand = [(k, t) for k, t in B.items() if t["kind"] == g["kind"] and meets(g, t) and k not in taken
+                    and (left[k] > 0 if t["unit"] == g["unit"] else k not in used or t["room"] == WHOLE)
                     and (WHOLE in (t["room"], g["room"]) or t["room"] in theirs_only) and t["room"] != g["room"]]
             exact, where = [], ", ".join(dict.fromkeys(t["room"] for _, t in cand))
-            if g["kind"].startswith("labor minimum") or (where and sum(t["quantity"] for _, t in cand) < g["quantity"] * 0.5):
+            if g["kind"].startswith("labor minimum") or (where and sum(left[k] for k, _ in cand) < g["quantity"] * 0.5):
                 cand = []
         if not cand:
             out["missing_from_theirs"].append(entry(g, kind=g["kind"], pushback=PUSHBACK.get(g["kind"], "")))
             continue
         used.update(k for k, _ in cand)
         exact_only = exact or cand
-        their_qty = round(sum(t["quantity"] for _, t in (exact_only if exact else cand)), 2)
+        their_qty = round(sum(t["quantity"] for _, t in exact_only), 2)
         their_total = round(sum(t["total"] for _, t in exact_only), 2)
+        apart_from = set()
+        if exact:       # "Remove" on one line and the new one on another: each half has its own quantity
+            each = {a: round(sum(t["quantity"] for _, t in exact if a in t["does"]), 2) for a in g["does"]}
+            for half in each:      # ours has it on an R&R line and an install line: each answers for its share
+                all_ours = sum(x["quantity"] for x in in_room(A, g["room"], g["kind"]) if is_exact(g, x) and half in x["does"])
+                if all_ours > g["quantity"] > 0:
+                    each[half] = round(each[half] * g["quantity"] / all_ours, 2)
+            apart_from = {a for a, v in each.items() if v <= 0}
+            their_qty = min((v for v in each.values() if v > 0), default=min(each.values()))
+        if where:
+            need, all_there = g["quantity"], their_qty
+            for k, x in cand:
+                if x["unit"] == g["unit"]:
+                    take = min(left[k], need)
+                    left[k], need = round(left[k] - take, 2), need - take
+            if all(x["unit"] == g["unit"] for _, x in cand) and their_qty > g["quantity"] > 0:       # only this room's share of it
+                their_qty, their_total = g["quantity"], round(their_total * g["quantity"] / their_qty, 2)
         their_lines = [n for _, t in exact_only for n in t["lines"]]
         t = exact_only[0][1]
         lines_kw = dict(their_lines=their_lines, their_quantity=their_qty, their_unit=t["unit"], their_description=t["description"], their_total=their_total)
         if any(x["per_estimate"] for _, x in exact_only):
+            continue
+        if all(x["unpaid"] for _, x in exact_only) or apart_from:
+            said = " ".join(sorted({x["note"].split("\n")[0] for _, x in exact_only if x["note"]}))[:60]
+            why = (f"their line has no money on it{f' ({said})' if said else ''}" if not apart_from else
+                   "theirs doesn't have the " + " or ".join(sorted(apart_from)) + " part"
+                   + (f", and only {qty(their_qty)} of {qty(g['quantity'])} {g['unit']}" if 0 < their_qty < g["quantity"] * 0.95 else ""))
+            out["covered_differently"].append(entry(g, kind=g["kind"], **lines_kw, why=why, difference=round(g["total"] - their_total, 2), fewer_coats=False))
             continue
         ours_same = [x for x in in_room(A, g["room"], g["kind"]) if x["does"] == g["does"]]
         # Several of ours answered by several of theirs under other wording: compare the work as a whole, once.
@@ -381,41 +431,56 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
             if fewer:
                 why = f"ours is {g['coats']} coats, theirs is {t['coats']}"
             elif where:
-                why = f"theirs is under {where}"
+                why = f"theirs is under {where}" + (f", {qty(all_there)} {t['unit']} there in all" if all_there > their_qty * 1.05 else "")
             elif t["unit"] != g["unit"]:
                 why = f"ours is by the {g['unit']}, theirs by the {t['unit']}"
             elif not t["does"] & g["does"]:
                 why = "one of us installs it new and the other resets the old one"
             elif g["does"] - set().union(*(x["does"] for _, x in cand)):
                 why = "theirs doesn't have the " + " or ".join(sorted(g["does"] - set().union(*(x["does"] for _, x in cand)))) + " part"
-            row = entry(g, **lines_kw, why=why, difference=round(my_total - their_total, 2), fewer_coats=bool(fewer))
+            row = entry(g, kind=g["kind"], **lines_kw, why=why, difference=round(my_total - their_total, 2), fewer_coats=bool(fewer))
             row["quantity"], row["total"] = my_qty, my_total
+            if not where and len(ours_same) > 1:
+                row["description"] = " + ".join(dict.fromkeys(x["description"] for x in ours_same))
             out["covered_differently"].append(row)
             continue
         if their_qty < g["quantity"] * 0.95:
             gap = round(g["quantity"] - their_qty, 2)
-            out["short"].append(entry(g, **lines_kw, ask_quantity=gap, ask_total=round(g["total"] * gap / g["quantity"], 2) if g["quantity"] else 0.0,
+            worth = round(g["total"] * gap / g["quantity"], 2)
+            if any(x["does"] != g["does"] for _, x in exact):       # they already pay for the other half
+                worth = max(0.0, min(worth, round(g["total"] - their_total, 2)))
+            out["short"].append(entry(g, **lines_kw, ask_quantity=gap, ask_total=worth,
                                       pushback=PUSHBACK.get(g["kind"], "")))
         elif their_qty > g["quantity"] * 1.05 and their_total - g["total"] > 5:
             out["theirs_higher"].append(entry(g, **lines_kw, why="they have more of it"))
-        if g["does"] == t["does"] and not cotality and g["unit_price"] and t["unit_price"]:
-            step, both = g["unit_price"] - t["unit_price"], min(g["quantity"], their_qty)
+        my_price, their_price, row = g["unit_price"], t["unit_price"], g
+        if any(x["does"] != g["does"] for _, x in exact):       # R&R on one side, remove and install on two lines on the other
+            mine = [x for x in in_room(A, g["room"], g["kind"]) if norm(x["item"]) == norm(g["item"]) and x["unit"] == g["unit"]]
+            all_of = [x for x in B.values() if any(is_exact(y, x) for y in mine)]
+            halves = [sorted(a for x in side for a in x["does"]) for side in (mine, all_of)]
+            if g is not mine[0] or halves[0] != halves[1] or len(set(halves[0])) != len(halves[0]):
+                continue
+            my_price, their_price = (round(sum(x["unit_price"] for x in side), 4) for side in (mine, all_of))
+            row = {**g, "description": f"R&R {g['item']}", "unit_price": my_price}
+            lines_kw["their_lines"] = [n for x in all_of for n in x["lines"]]
+        if not cotality and my_price and their_price:
+            step, both = my_price - their_price, min(g["quantity"], their_qty)
             worth = round(step * both, 2)
             if abs(step) < 0.005:
                 continue
-            if other_month and abs(step) <= 0.07 * t["unit_price"]:
+            if other_month and abs(step) <= 0.07 * their_price:
                 month["amount"], month["items"] = round(month["amount"] + worth, 2), month["items"] + 1
             elif step > 0:
-                out["priced_low"].append(entry(g, **lines_kw, their_price=t["unit_price"], ask_total=worth))
+                out["priced_low"].append(entry(row, **lines_kw, their_price=their_price, ask_total=worth))
             else:
-                out["theirs_higher"].append(entry(g, **lines_kw, why=f"their price is {money(t['unit_price'])}, ours {money(g['unit_price'])}"))
+                out["theirs_higher"].append(entry(row, **lines_kw, why=f"their price is {money(their_price)}, ours {money(my_price)}"))
     for k, t in B.items():
-        if k not in used and t["total"] > 0:
+        if k not in used and t["total"]:
             out["theirs_higher"].append({"room": t["room"], "description": t["description"], "quantity": 0, "unit": t["unit"], "unit_price": 0, "tax": 0,
                                          "total": 0, "lines": [], "their_lines": t["lines"], "their_quantity": t["quantity"], "their_unit": t["unit"],
-                                         "their_description": t["description"], "their_total": t["total"], "why": "not on ours"})
+                                         "their_description": t["description"], "their_total": t["total"], "why": "not on ours" if t["total"] > 0 else "a credit: they take this money off, and ours doesn't"})
 
-    out["removed_not_put_back"] = not_put_back(B, apart, A, out["missing_from_theirs"])
+    out["removed_not_put_back"] = not_put_back(B, apart, A, out["missing_from_theirs"] + [x for x in out["covered_differently"] if "doesn't have the" in x["why"]])
     for row in not_put_back(A, [], None, []):
         out["ours_to_check"].append(row)
     out["own_prices"] = disagreements(recon_b, B) if not cotality else steps_missing(B)
@@ -434,7 +499,7 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
         "op": overhead(a, b, recon_b),
         "not_reconstruction": [{"what": l["other"], "line": l["line"], "room": l["their_room"], "description": l["description"], "total": l["total"]}
                                for l in apart if l["total"]],
-        "warnings": markets(a, b) + warnings(recon_a, recon_b, cotality),
+        "warnings": markets(a, b) + names_wrong(aliases or {}, names(ours), names_b) + twice(b) + warnings(recon_a, recon_b, cotality),
     }
 
 
@@ -536,6 +601,20 @@ def overhead(a: dict, b: dict, lines: list[dict]) -> dict:
             "kinds_of_work": len(trades)}
 
 
+def names_wrong(aliases: dict, ours: list[str], theirs: list[str]) -> list[str]:
+    """A name in the --rooms file that is on neither estimate does nothing, or hides a room."""
+    a, b = {norm(x) for x in ours}, {norm(x) for x in theirs}
+    out = [f"\"{k}\" in the --rooms file isn't a room on our estimate ({', '.join(ours)}). Our name goes first." for k in aliases if norm(k) not in a]
+    return out + [f"\"{x}\" in the --rooms file isn't a room on their estimate ({', '.join(theirs)})."
+                  for v in aliases.values() for x in ([v] if isinstance(v, str) else v) if norm(x) not in b]
+
+
+def twice(d: dict) -> list[str]:
+    names = [s["name"] for s in d.get("sections", []) if s.get("items") and not s.get("option") and not whole_job(s["name"], d)]
+    return [f"Their estimate has {names.count(n)} rooms called \"{n}\". They're added together here, so check their quantities room by room."
+            for n in dict.fromkeys(names) if names.count(n) > 1]
+
+
 def markets(a: dict, b: dict) -> list[str]:
     """COCS and CODE are different cities' price lists, not just different months."""
     city = [(re.match(r"[A-Z]{4}(?=\d)", str(d.get("price_list") or "").upper()) or [""])[0] for d in (a, b)]
@@ -600,7 +679,7 @@ def show(c: dict) -> str:
 
     what = lambda x: f"{x['room']}: {x['description']}, {qty(x['quantity'])} {x['unit']}"
     nums = lambda ns: f"line {ns[0]}" if len(ns) == 1 else f"lines {', '.join(map(str, ns))}"
-    head("REMOVED BUT NOT PUT BACK", c["removed_not_put_back"], "ask for these first, they need no price argument")
+    head("REMOVED BUT NOT PUT BACK", c["removed_not_put_back"], "ask for these first, they need no price argument. Each ask is also in a list below: count it once")
     for x in c["removed_not_put_back"]:
         L.append(f"  {x['room']}: {x['what']}: {x['why']}" + "".join(f"\n      ask: {i['description']}, {qty(i['quantity'])} {i['unit']} ({money(i['total'])})" for i in x["ask"]))
     head("MISSING FROM THEIRS", c["missing_from_theirs"])
@@ -637,7 +716,8 @@ def show(c: dict) -> str:
     L.append("")
     m, op = c["price_month"], c["op"]
     if m["items"]:
-        L.append(f"PRICE LISTS: ours {m['ours']}, theirs {m['theirs']}. {m['items']} items differ only by the month: {money(m['amount'])} in all before O&P. Don't ask for these one by one.")
+        why = "only by the month" if not any("different cities" in w for w in c["warnings"]) else "by a few percent, from the city or the month"
+        L.append(f"PRICE LISTS: ours {m['ours']}, theirs {m['theirs']}. {m['items']} items differ {why}: {money(m['amount'])} in all before O&P. Don't ask for these one by one.")
     L.append(f"O&P: ours {op['ours_pct']:g}%, theirs {op['theirs_pct']:g}%."
              + ("" if not op["worth"] else f" {'No line has it' if op['lines_without'] == 'all' else 'Lines without it: ' + ', '.join(map(str, op['lines_without']))}: "
                 f"{money(op['worth'])} at our rate on {money(op['base_without'])}. Their scope has {op['kinds_of_work']} kinds of work; only argue O&P when several trades are left in it."))

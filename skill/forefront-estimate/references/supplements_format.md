@@ -22,12 +22,13 @@ python scripts/supplement_pdf.py supplement.json --out <outputs>              # 
 | Farmers, USAA, Allstate, Travelers and the rest | Not tried on a real one. Many print the same Xactimate layout; trust it only if it says every total ties |
 
 It adds up every room, the whole estimate, tax, O&P, depreciation and actual cash value against what's printed. **If anything is
-off, or it finds no lines, it says so and exits 1: don't use that JSON.** Each line keeps `line_no`, `rcv`, `depreciation`,
+off, or it finds no lines, it says so and exits 1: don't use that JSON** (`compare_estimates.py` refuses it). Each line keeps `line_no`, `rcv`, `depreciation`,
 `acv`, `op` and `tax`. A line marked "PER ESTIMATE" has no price of its own: a bid on another line pays for it.
 
 ## aliases.json
 
-Our room name, then theirs (one or a list): `{"Primary Bath": "Master Bathroom", "Hall": ["Hallway", "Hall Closet"]}`
+Our room name, then theirs (one or a list): `{"Primary Bath": "Master Bathroom", "Hall": ["Hallway", "Hall Closet"]}`. A name that
+is on neither estimate is said in the warnings.
 
 ## compare.json
 
@@ -71,7 +72,8 @@ damaged, whether a photo is clear, or whether mitigation billed it.
 
 **Items**
 - `action`: `add` (default), `change` (their line, corrected) or `remove`. A change prints the new line, their line, and the
-  difference; only the difference is in the total. `change` and `remove` need `carrier_lines`.
+  difference; only the difference is in the total. `change` and `remove` need `carrier_lines`, each with its `line` and `rcv`.
+  One of their lines can be changed, removed or replaced once: a second time stops the script.
 - `carrier_lines`: their related lines, for reference. Printed in regular type with their numbers and never added in.
 - `description` as the price files have it; the PDF prints Forefront's wording. `tax` is the line's tax in dollars. O&P goes on each line
   at `overhead_pct` + `profit_pct` (10 and 10); `"no_op": true` leaves it off a line.
