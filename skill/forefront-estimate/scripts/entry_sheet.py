@@ -6,7 +6,8 @@ Hunter builds the real Xactimate (and its ESX) himself; this is the sheet he typ
 grouped under the same italic section headings as the Xactimate PDF (xactimate_pdf.py), so the two line up.
 
 Codes come from references/selectors.csv (category and selector exactly as Forefront's Xactimate prints them on a
-rough draft). A line whose item is not in that file prints "?" and is shaded: never guess a selector. Add the
+rough draft), then from Xactimate's trade summary where it is loaded (Hunter's PC). A line whose item is in neither
+prints "?" and is shaded, and the sheet says at the top how many there are: never guess a selector. Add the
 item to selectors.csv from a rough draft once Hunter has entered it.
 
 ACT   + replace   - remove   & remove and replace (R&R)   R detach and reset   I install only
@@ -17,10 +18,10 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import re
 import sys
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -31,7 +32,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 sys.path.insert(0, str(Path(__file__).parent))
 from file_names import file_stem, safe  # noqa: E402
 from render import apply_choice  # noqa: E402
-from xactimate_pdf import GROUP_ORDER, group_of  # noqa: E402
+from xactimate_pdf import GROUP_ORDER, groups_in  # noqa: E402
 
 REFS = Path(__file__).resolve().parent.parent / "references"
 PREFIX = [("R&R ", "&"), ("Remove ", "-"), ("Tear out ", "-"), ("Detach & Reset ", "R"), ("Install ", "I")]
@@ -45,6 +46,11 @@ def norm(desc: str) -> str:
 
 def load_selectors(path: Path | None = None) -> dict:
     out = {}
+    from price_lookup import TRADE, _read
+    for r in [] if path else _read(TRADE):          # the trade summary (on Hunter's PC) names every list item's code: "APP CTRS"
+        cat, _, sel = str(r.get("code") or "").partition(" ")
+        if cat and sel:
+            out.setdefault(norm(r["description"]), (cat, sel.strip()))
     with open(path or REFS / "selectors.csv", newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             out[norm(r["description"])] = (r["cat"], r["sel"])
@@ -87,8 +93,8 @@ def rows_for(data: dict, selectors: dict):
         label = sec["name"] + (f"  (optional: {sec['option']})" if sec.get("option") else "")
         yield ("room", label)
         by = {g: [] for g in GROUP_ORDER}
-        for i in sec.get("items", []):
-            by.setdefault(group_of(i), []).append(i)
+        for g, i in zip(groups_in(sec.get("items", [])), sec.get("items", [])):
+            by.setdefault(g, []).append(i)
         for g, items in by.items():
             if not items:
                 continue
@@ -108,15 +114,15 @@ def render(data: dict, path: Path, selectors: dict | None = None) -> dict:
     for row in rows_for(data, selectors):
         r = len(table)
         if row[0] == "room":
-            table.append([Paragraph(f"<b>{row[1]}</b>", ParagraphStyle("r", fontName="Helvetica-Bold", fontSize=10.5, leading=13))] + [""] * 6)
+            table.append([Paragraph(f"<b>{escape(row[1])}</b>", ParagraphStyle("r", fontName="Helvetica-Bold", fontSize=10.5, leading=13))] + [""] * 6)
             style += [("SPAN", (0, r), (-1, r)), ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#B7C9E2")), ("TOPPADDING", (0, r), (-1, r), 5)]
         elif row[0] == "group":
-            table.append([Paragraph(f"<b><i>{row[1]}</i></b>", body)] + [""] * 6)
+            table.append([Paragraph(f"<b><i>{escape(row[1])}</i></b>", body)] + [""] * 6)
             style += [("SPAN", (0, r), (-1, r)), ("BACKGROUND", (0, r), (-1, r), colors.HexColor("#E7EEF7"))]
         else:
             _, n, cat, sel, act, calc, unit, desc = row
             count += 1
-            table.append([str(n), Paragraph(cat, code), Paragraph(sel, code), Paragraph(act, code), Paragraph(calc, code), unit, Paragraph(desc, body)])
+            table.append([str(n), *(Paragraph(escape(x), code) for x in (cat, sel, act, calc)), unit, Paragraph(escape(desc), body)])
             style.append(("LINEBELOW", (0, r), (-1, r), 0.25, colors.HexColor("#BBBBBB")))
             if sel == "?":
                 unknown.append(desc)
@@ -124,8 +130,10 @@ def render(data: dict, path: Path, selectors: dict | None = None) -> dict:
     t = Table(table, colWidths=[0.35 * inch, 0.5 * inch, 0.95 * inch, 0.4 * inch, 0.95 * inch, 0.4 * inch, 3.95 * inch], repeatRows=1)
     t.setStyle(TableStyle(style + [("VALIGN", (0, 0), (-1, -1), "TOP"), ("FONTSIZE", (0, 0), (-1, -1), 8),
                                    ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
-    title = f"Xactimate entry sheet: {data.get('customer', '')}, {data.get('address', '')}"
-    sub = (f"Estimate {data.get('estimate_number', '')}   Price list {data.get('price_list', '')}   "
+    title = escape(f"Xactimate entry sheet: {data.get('customer', '')}, {data.get('address', '')}")
+    claim = f"Claim {escape(str(data['claim_number']))}   " if data.get("claim_number") else ""
+    blank = f"<b>{len(unknown)} of {count} lines have no code on file.</b>   " if unknown else ""
+    sub = (f"Estimate {escape(str(data.get('estimate_number') or ''))}   {claim}Price list {escape(str(data.get('price_list') or ''))}   {blank}"
            "ACT: + replace, - remove, &amp; R&amp;R, R detach and reset, I install.   "
            "CALC: F floor, W walls, WC walls and ceiling, PF floor perimeter; a number is typed as is.   "
            "Shaded ? = no code on file, look it up by the description.")
@@ -143,7 +151,12 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("."))
     ap.add_argument("--name", help="file name stem (default: the customer's last name)")
     a = ap.parse_args(argv)
-    data = apply_choice(json.loads(a.estimate.read_text(encoding="utf-8")))     # just what the customer picked, if he has
+    from check_estimate import load, shape
+    raw = load(a.estimate)
+    if bad := shape(raw):
+        print("\n".join("WRONG: " + b for b in bad), file=sys.stderr)
+        return 1
+    data = apply_choice(raw)     # just what the customer picked, if he has
     stem = safe(a.name) or file_stem(data)
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{stem} - Xactimate Entry Sheet.pdf"

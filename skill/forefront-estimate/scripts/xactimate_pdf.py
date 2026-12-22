@@ -123,8 +123,10 @@ CATEGORY_RULES = [
     ("CABINETRY", ["countertop", "plastic laminate"]),                  # before LAMINATE
     ("DOORS", ["exterior door", "overhead door", "overhead (garage)", "garage door", "steel door"]),
     ("CLEANING", ["final cleaning", "clean floor", "clean the", "clean and"]),
+    ("GENERAL DEMOLITION", ["floor protection"]),                       # Xactimate has it under DMO
     ("FLOOR COVERING - CARPET", ["carpet", "tackless", "scrape rubber"]),
-    ("FLOOR COVERING - LAMINATE - SIMULATED WOOD", ["laminate", "floor protection", "t- molding", "t-molding", "underlayment - rubber",
+    ("FLOOR COVERING - VINYL", ["for vinyl plank"]),
+    ("FLOOR COVERING - LAMINATE - SIMULATED WOOD", ["laminate", "t- molding", "t-molding", "underlayment - rubber",
                                                    "clean and prep floor", "reducer"]),
     ("FLOOR COVERING - VINYL", ["vinyl plank", "resilient", "vinyl - metal", "vinyl floor covering", "vinyl tile", "cove base"]),
     ("FLOOR COVERING - WOOD", ["wood flooring", "oak flooring", "sand, stain"]),
@@ -137,7 +139,7 @@ CATEGORY_RULES = [
                                      "shelving", "base shoe"]),
     ("INTERIOR DOORS", ["door unit", "bifold door set", "bypass", "slab only - detach", "interior door"]),
     ("FINISH HARDWARE", ["door knob", "lockset", "hinge"]),
-    ("PAINTING", ["paint", "seal/prime", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
+    ("PAINTING", ["paint", "seal/prime", "seal stud", "seal the", "seal (", "seal &", "mask and prep", "mask the floor",
                   "mask and cover", "mask more than the", "mask the surface", "mask part of the", "stain blocker"]),
     ("DRYWALL", ["drywall", "texture", "water rock", "tape joint", "mask per square foot", "mask wall"]),
     ("INSULATION", ["insulation"]),
@@ -164,6 +166,24 @@ def classify(desc: str, rules, default: str) -> str:
 
 def group_of(i) -> str:
     return i.get("group") or classify(i["description"], GROUP_RULES, "General")
+
+
+FLOORS = ("Snaplock Laminate", "Vinyl Plank", "Vinyl Flooring", "Hardwood", "Carpet", "Tile")
+GOES_WITH_THE_FLOOR = re.compile(r"floor protection|t- ?molding|reducer|clean and prep floor|underlayment - (rubber|foam)", re.I)
+
+
+def groups_in(items) -> list[str]:
+    """The sub-heading each of a room's lines prints under. Floor protection and trim that suits any floor go with the
+    floor that is in the room; protection in a room with no new floor is General."""
+    out = [group_of(i) for i in items]
+    loose = [not i.get("group") and bool(GOES_WITH_THE_FLOOR.search(i["description"])) for i in items]
+    here = [g for g, l in zip(out, loose) if g in FLOORS and not l]
+    for n, i in enumerate(items):
+        if loose[n]:
+            d = i["description"].lower()
+            named = "Vinyl Plank" if "vinyl plank" in d else "Snaplock Laminate" if "laminate" in d else ""
+            out[n] = named or (max(dict.fromkeys(here), key=here.count) if here else "General" if "floor protection" in d else out[n])
+    return out
 
 
 # The price list's own category -> what the recap calls it. More than one name: the keyword rules may pick the narrower
@@ -380,6 +400,7 @@ def render_xactimate(job, company: dict, path: Path):
               ("Position:", x.get("position", ""), "E-mail:", x.get("email", "")),
               ("Company:", x.get("company", ""), "", "")]),
         Spacer(1, 12),
+        *([info([("Claim Number:", d["claim_number"], "", "")]), Spacer(1, 12)] if d.get("claim_number") else []),
         info([("Type of Estimate:", d.get("type_of_estimate") or x.get("type_of_estimate", ""), "", ""),
               ("Date Entered:", date_s, "Date Assigned:", "")]),
         Spacer(1, 12),
@@ -402,15 +423,15 @@ def render_xactimate(job, company: dict, path: Path):
         nonlocal n
         items = sec.get("items", [])
         by_group = OrderedDict((g, []) for g in GROUP_ORDER)
-        for i in items:
-            by_group.setdefault(group_of(i), []).append(i)
+        for g, i in zip(groups_in(items), items):
+            by_group.setdefault(g, []).append(i)
         rows, styles = [head_row()], []
         tax = op = tot = 0.0
         for g, its in by_group.items():
             if not its:
                 continue
             rows.append([Paragraph(f"<b><i>{esc(g)}</i></b>", GROUP), "", "", "", "", "", ""])
-            styles.append(("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)))
+            styles += [("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)), ("NOSPLIT", (0, len(rows) - 1), (-1, len(rows)))]
             for i in its:
                 n += 1
                 q, up = float(i.get("quantity", 0)), float(i.get("unit_price", 0))
@@ -424,7 +445,7 @@ def render_xactimate(job, company: dict, path: Path):
                              f"{q:,.2f} {i.get('unit', '')}", n2(rem), n2(rep), n2(itax), n2(iop), n2(total)])
                 if i.get("note"):
                     rows.append([Paragraph(esc(i["note"]), NOTE), "", "", "", "", "", ""])
-                    styles.append(("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)))
+                    styles += [("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)), ("NOSPLIT", (0, len(rows) - 2), (-1, len(rows) - 1))]
         return rows, styles, tax, op, tot
 
     gc = [s for s in counted if "general conditions" in s["name"].lower()]

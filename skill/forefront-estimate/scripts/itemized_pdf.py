@@ -195,6 +195,22 @@ def _measures(r):
     return [x for x in rows if not x[1].startswith(("0 ", "0.0 "))]
 
 
+def without_split(job) -> list[str]:
+    """The lines with no material / labor split on file; the two columns print only when there are none."""
+    from labor_minimums import material
+    plist = str(job.d.get("price_list") or "").strip().upper()
+    return list(OrderedDict.fromkeys(i["description"] for _, i in job.items() if job.ext(i) and material(i, plist) is None))
+
+
+def material_split(job):
+    """{id(line): its material cost}, or None when any line's split isn't known (never a guess)."""
+    from labor_minimums import material
+    if without_split(job):
+        return None
+    plist = str(job.d.get("price_list") or "").strip().upper()
+    return {id(i): round(float(i.get("quantity") or 0) * (material(i, plist) or 0) + 1e-9, 2) for _, i in job.items()}
+
+
 def render_itemized(job, company, path):
     d = job.d
     x = {**company.get("xactimate", {}), **(d.get("xactimate") or {})}
@@ -237,7 +253,13 @@ def render_itemized(job, company, path):
     grand = round(work + op + tax, 2)
     has_tax = tax > 0
 
+    parted = material_split(job) if d.get("material_labor") else None
+
     story = []
+    if job.preliminary:
+        story += [plain(Table([[Paragraph(f"<b>{esc(job.preliminary.split('. ')[0])}.</b> {esc(job.preliminary.split('. ', 1)[1])}", SUB)]], colWidths=[W]),
+                        [("BACKGROUND", (0, 0), (-1, -1), PALE), ("LINEBEFORE", (0, 0), (0, -1), 3, SKY), ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                         ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]), Spacer(1, 7)]
 
     # ---- cover: who, the plans, what each room costs
     levels = [a for a in parts if a != WHOLE]
@@ -295,6 +317,18 @@ def render_itemized(job, company, path):
 
     # ---- the line items
     cols = [W - 4.02 * inch, 0.72 * inch, 0.8 * inch, 0.85 * inch, 0.75 * inch, 0.9 * inch]
+    heads = ["WHAT WE'LL DO", "QUANTITY", "UNIT PRICE", "AMOUNT", "O&amp;P", "TOTAL"]
+    if parted:              # material and labor stand in for the amount: together they are it
+        cols = [W - 4.72 * inch, 0.7 * inch, 0.76 * inch, 0.82 * inch, 0.82 * inch, 0.74 * inch, 0.88 * inch]
+        heads[3:4] = ["MATERIAL", "LABOR"]
+
+    def amounts(its):
+        """The money cells between the unit price and the O&P for these lines."""
+        whole = round(sum(job.ext(i) for i in its), 2)
+        if not parted:
+            return [money(whole)]
+        mat = round(sum(parted[id(i)] for i in its), 2)
+        return [money(mat), money(round(whole - mat, 2))]
 
     def room_block(s, sketch):
         out = []
@@ -318,13 +352,13 @@ def render_itemized(job, company, path):
             top.append(t)
         elif grid:
             top += [grid, Spacer(1, 3)]
-        rows = [[Paragraph(h, LAB if n == 0 else LABR) for n, h in enumerate(("WHAT WE'LL DO", "QUANTITY", "UNIT PRICE", "AMOUNT", "O&amp;P", "TOTAL"))]]
+        rows = [[Paragraph(h, LAB if n == 0 else LABR) for n, h in enumerate(heads)]]
         style = [("LINEBELOW", (0, 0), (-1, 0), 0.8, INK)]
         by_trade = OrderedDict()
         for i in s["items"]:
             by_trade.setdefault(i.get("trade") or "General", []).append(i)
-        for trade, its in by_trade.items():
-            rows.append([Paragraph(up(trade), TRADE), "", "", "", "", ""])
+        for trade, its in sorted(by_trade.items(), key=lambda x: job.trade_key(x[0])):
+            rows.append([Paragraph(up(trade), TRADE)] + [""] * (len(heads) - 1))
             style += [("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)), ("TOPPADDING", (0, len(rows) - 1), (-1, len(rows) - 1), 6),
                       ("BOTTOMPADDING", (0, len(rows) - 1), (-1, len(rows) - 1), 1), ("NOSPLIT", (0, len(rows) - 1), (-1, len(rows)))]
             for i in its:
@@ -332,10 +366,10 @@ def render_itemized(job, company, path):
                 if i.get("note"):
                     what.append(Paragraph(esc(i["note"]), WHY))
                 rows.append([what, Paragraph(f"{qty(i.get('quantity', 0))} {esc(i.get('unit', ''))}", NUM), Paragraph(money(float(i.get("unit_price", 0))), NUM),
-                             Paragraph(money(job.ext(i)), NUM), Paragraph(money(job.op(i)), NUM), Paragraph(money(job.line_total(i)), NUMB)])
+                             *(Paragraph(v, NUM) for v in amounts([i])), Paragraph(money(job.op(i)), NUM), Paragraph(money(job.line_total(i)), NUMB)])
                 style.append(("LINEBELOW", (0, len(rows) - 1), (-1, len(rows) - 1), 0.5, HAIR))
         its = s["items"]
-        rows.append([Paragraph(f"{esc(s['name'])} total", PB), "", "", Paragraph(money(round(sum(job.ext(i) for i in its), 2)), NUMB),
+        rows.append([Paragraph(f"{esc(s['name'])} total", PB), "", "", *(Paragraph(v, NUMB) for v in amounts(its)),
                      Paragraph(money(round(sum(job.op(i) for i in its), 2)), NUMB), Paragraph(money(sec_total(s)), NUMB)])
         style.append(("LINEABOVE", (0, len(rows) - 1), (-1, len(rows) - 1), 1, INK))
         table = plain(Table(rows, colWidths=cols, repeatRows=1), style)
@@ -372,7 +406,7 @@ def render_itemized(job, company, path):
         for s in secs:
             story += room_block(s, sketch)
     for o, secs in options.items():
-        story.append(PageBreak())
+        story += [CondPageBreak(3 * inch), Spacer(1, 10)]     # a short option shares the page
         story += level_bar(f"Optional: {o}", tot(secs), None, secs, "Priced separately. Not included in the total estimate.")
         for s in secs:
             story += room_block(s, sketches.get(str(s.get("area") or default_area).strip().lower()))
@@ -382,7 +416,7 @@ def render_itemized(job, company, path):
     for i in items:
         by.setdefault(i.get("trade") or "General", []).append(i)
     rows = [[Paragraph("TRADE", LAB), Paragraph("AMOUNT", LABR), Paragraph("O&amp;P", LABR), Paragraph("TOTAL", LABR)]]
-    for t, its in by.items():
+    for t, its in sorted(by.items(), key=lambda x: job.trade_key(x[0])):
         rows.append([Paragraph(esc(t), P), Paragraph(money(round(sum(job.ext(i) for i in its), 2)), NUM), Paragraph(money(round(sum(job.op(i) for i in its), 2)), NUM),
                      Paragraph(money(round(sum(job.line_total(i) for i in its), 2)), NUMB)])
     rows.append([Paragraph("Total Estimate", PB), Paragraph(money(work), NUMB), Paragraph(money(op), NUMB), Paragraph(money(grand), NUMB)])
@@ -390,7 +424,10 @@ def render_itemized(job, company, path):
                [("LINEBELOW", (0, 0), (-1, 0), 0.8, INK), ("LINEBELOW", (0, 1), (-1, -2), 0.5, HAIR), ("LINEABOVE", (0, -1), (-1, -1), 1, INK)])
     head = Table([[Paragraph("Totals by trade", ROOM)]], colWidths=[W])
     head.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 2, NAVY), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 5)]))
-    note = (f"Prices include labor and materials. Overhead ({oh:g}%) and profit ({pr:g}%) are shown on each line"
+    if parted:
+        mat = round(sum(parted[id(i)] for i in items), 2)
+        lab = f" Of the {money(work)} of work, {money(mat)} is material and {money(round(work - mat, 2))} is labor and equipment."
+    note = (f"Prices include labor and materials.{lab if parted else ''} Overhead ({oh:g}%) and profit ({pr:g}%) are shown on each line"
             + (f", and sales tax ({money(tax)} in all) is included in each line's total where it applies" if has_tax else "")
             + ". Room sizes are from the on-site measurements shown on the floor plans.")
     story.append(KeepTogether([head, tt, Spacer(1, 8), Paragraph(note, FOOT)]))
