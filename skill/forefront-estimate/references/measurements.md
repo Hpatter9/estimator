@@ -25,9 +25,12 @@ and ask.
 - "closet of <room>" is a closet scanned on its own. Its numbers are not in the room's line: add the two when both are in the scope.
 - "cabinets the scanner saw" is a count from the scan's boxes (base, uppers, full-height, countertop SF without the overhang or
   backsplash). Check it against the photos before pricing; the scanner can miss a cabinet or call furniture one.
+  "cabinets Hunter typed in the app" are his own numbers: use them over any other source.
 - "sizes Hunter put right by hand" are already in the numbers. Use them over any other source.
 - The matching `room-scan-....png` is the floor plan: use it in `sketches`. A house on several levels also has one per level
   (`room-scan-...-Main-level.png`): use those, one `sketches` entry each, with `title` equal to the level name.
+- Rooms under "-- No level set" have no picture of their own: also use the whole `room-scan-<job>-<date>.png`. Never write "No level
+  set" on the estimate. Work the level out from the walk or the photos, or ask.
 - Rooms that weren't scanned come from DocuSketch.
 
 ## 2. DocuSketch floor plans

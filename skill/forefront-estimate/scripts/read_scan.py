@@ -51,6 +51,7 @@ class ScanRoom:
     part_of: str = ""                    # a closet: the room it belongs to
     # Worked out by the app from the cabinets it saw (or typed): base_lf, upper_lf, full_height_lf, countertop_sf.
     cabinets: dict | None = None
+    cabinets_typed: bool = False         # Hunter typed them himself
     fixed: list[str] = field(default_factory=list)  # sizes Hunter put right by hand; already in the numbers above
 
 
@@ -128,6 +129,7 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             overlap_sf=round(float(r.get("overlapSF") or 0), 2),
             ceiling_sf=round(r["ceilingAreaSF"], 2) if r.get("ceilingTyped") and r.get("ceilingAreaSF") else None,
             cabinets={k: round(float(c.get(v) or 0), 1) for k, v in CABINETS.items()} if (c := r.get("cabinets")) else None,
+            cabinets_typed=bool((r.get("cabinets") or {}).get("typed")),
             fixed=[x for x in r.get("fixed") or [] if isinstance(x, str)],
         ))
         ids.append((r.get("id"), r.get("partOf")))
@@ -201,7 +203,7 @@ def main(argv=None) -> int:
         if r.part_of:
             print(f"  {r.name}: closet of {r.part_of}, measured on its own (not in that room's line)")
         if r.cabinets:
-            print(f"  {r.name}: cabinets the scanner saw: {_cabinets(r.cabinets)}")
+            print(f"  {r.name}: {'cabinets Hunter typed in the app' if r.cabinets_typed else 'cabinets the scanner saw'}: {_cabinets(r.cabinets)}")
         if r.fixed:
             print(f"  {r.name}: sizes Hunter put right by hand (already in the numbers above): {'; '.join(r.fixed)}")
     for r in rooms:

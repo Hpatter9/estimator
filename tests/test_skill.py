@@ -267,7 +267,7 @@ def test_read_scan_levels_closets_cabinets_and_hand_fixes(tmp_path):
         room("a", "Bedroom", "Main level", 12, 10, fixed=["Wall 1 length 11' 6\" to 12' 0\""]),
         room("k", "Kitchen", "Main level", 14, 12, cabinets={"baseLF": 13.5, "upperLF": 9, "tallLF": 0, "counterSF": 27}),
         room("c", "Bedroom closet", "Main level", 5, 2, partOf="a"),
-        room("b", "Rec Room", "Basement", 20, 15),
+        room("b", "Rec Room", "Basement", 20, 15, cabinets={"baseLF": 6, "upperLF": 0, "tallLF": 0, "counterSF": 12, "typed": True}),
     ]}))
     out = run("read_scan.py", f, "--json", tmp_path / "rooms.json", "--height", "Loft=13")
     rooms = json.loads((tmp_path / "rooms.json").read_text())
@@ -278,7 +278,8 @@ def test_read_scan_levels_closets_cabinets_and_hand_fixes(tmp_path):
     assert rooms[4]["wall_sf"] == 240 + 160 + 44
     assert "-- Main level: 298.00 SF floor" in out
     assert "Bedroom closet: closet of Bedroom" in out
-    assert "base 13.5 LF, uppers 9 LF, countertop 27 SF" in out
+    assert "Rec Room: cabinets Hunter typed in the app: base 6 LF" in out and rooms[0]["cabinets_typed"] is True
+    assert "Kitchen: cabinets the scanner saw: base 13.5 LF, uppers 9 LF, countertop 27 SF" in out
     assert "put right by hand (already in the numbers above): Wall 1 length" in out
 
 
