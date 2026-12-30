@@ -20,7 +20,14 @@ and ask.
   ask when they leave something open.
 - Stairs and railings are listed as Hunter added them (steps, width, rise; railing LF, balusters, height). Use those
   counts. If stairs or a railing show in the photos or the walk but not in the scan, ask.
-- The matching `room-scan-....png` is the floor plan: use it in `sketches`.
+- A scan with levels prints each level's rooms under "-- Basement", "-- Main level" and so on. Copy that name exactly into
+  `level` / section `area`.
+- "closet of <room>" is a closet scanned on its own. Its numbers are not in the room's line: add the two when both are in the scope.
+- "cabinets the scanner saw" is a count from the scan's boxes (base, uppers, full-height, countertop SF without the overhang or
+  backsplash). Check it against the photos before pricing; the scanner can miss a cabinet or call furniture one.
+- "sizes Hunter put right by hand" are already in the numbers. Use them over any other source.
+- The matching `room-scan-....png` is the floor plan: use it in `sketches`. A house on several levels also has one per level
+  (`room-scan-...-Main-level.png`): use those, one `sketches` entry each, with `title` equal to the level name.
 - Rooms that weren't scanned come from DocuSketch.
 
 ## 2. DocuSketch floor plans

@@ -252,6 +252,36 @@ def test_read_scan_turns_an_iphone_scan_into_room_numbers(tmp_path):
     assert bed["notes"].startswith("Water damage") and bath["notes"] == ""
 
 
+def test_read_scan_levels_closets_cabinets_and_hand_fixes(tmp_path):
+    def room(i, name, level, w, d, **more):
+        walls = [{"lengthFt": x, "heightFt": 8, "start": [0, 0], "end": [x, 0]} for x in (w, d, w, d)]
+        return {"id": i, "name": name, "level": level, "ceilingHeightFt": 8, "floorAreaSF": w * d, "ceilingAreaSF": w * d, "perimeterLF": 2 * (w + d),
+                "walls": walls, "doors": [], "windows": [], "openings": [], "objects": [], **more}
+    vault = room("d", "Loft", "Upper level", 12, 10)
+    for i in (0, 2):
+        vault["walls"][i].update(heightFt=12, areaSF=120)
+    vault["ceilingHeightFt"] = 12
+    f = tmp_path / "room-scan-9001-1.json"
+    f.write_text(json.dumps({"app": "Keystone Scan", "jobNumber": 9001, "jobName": "Test", "rooms": [
+        vault,
+        room("a", "Bedroom", "Main level", 12, 10, fixed=["Wall 1 length 11' 6\" to 12' 0\""]),
+        room("k", "Kitchen", "Main level", 14, 12, cabinets={"baseLF": 13.5, "upperLF": 9, "tallLF": 0, "counterSF": 27}),
+        room("c", "Bedroom closet", "Main level", 5, 2, partOf="a"),
+        room("b", "Rec Room", "Basement", 20, 15),
+    ]}))
+    out = run("read_scan.py", f, "--json", tmp_path / "rooms.json", "--height", "Loft=13")
+    rooms = json.loads((tmp_path / "rooms.json").read_text())
+    assert [r["name"] for r in rooms] == ["Rec Room", "Bedroom", "Bedroom closet", "Kitchen", "Loft"]
+    assert rooms[2]["part_of"] == "Bedroom" and rooms[1]["part_of"] == ""
+    assert rooms[3]["cabinets"] == {"base_lf": 13.5, "upper_lf": 9.0, "full_height_lf": 0.0, "countertop_sf": 27.0}
+    # A height given for a vaulted room keeps its slope: 400 SF of wall, a foot more all the way round.
+    assert rooms[4]["wall_sf"] == 240 + 160 + 44
+    assert "-- Main level: 298.00 SF floor" in out
+    assert "Bedroom closet: closet of Bedroom" in out
+    assert "base 13.5 LF, uppers 9 LF, countertop 27 SF" in out
+    assert "put right by hand (already in the numbers above): Wall 1 length" in out
+
+
 def test_read_scan_curved_walls_stairs_and_railings(tmp_path):
     """A curved wall, a vaulted wall's own area, stairs the scanner saw and a railing added by hand all come through."""
     scan = {"app": "Keystone Scan", "jobNumber": 9001, "jobName": "Sample", "rooms": [{

@@ -8,8 +8,10 @@ AI, no extra packages.
 Prints one line per room: ceiling height, floor SF, wall SF (doors, windows and openings taken out), floor perimeter
 LF (doorways and open walls taken out: that's the baseboard run) and ceiling perimeter LF, then the scanner's warnings
 (a size to check, rooms that overlap), big rooms that were scanned in parts and put together, and each room's doors,
-windows, openings and the fixtures the scanner recognised. The numbers come straight from the scan, so they're not
-read off a picture. --height replaces a room's measured ceiling height (wall SF is worked out again from it).
+windows, openings and the fixtures the scanner recognised. Rooms come level by level (with each level's totals) when the
+scan has levels, closets say which room they belong to, and cabinets and countertop are the app's own count. The numbers come straight from the scan, so they're not
+read off a picture. --height replaces a room's measured ceiling height (wall SF is worked out again from it;
+under a sloped ceiling it is the highest point, and every wall moves by the same amount).
 """
 from __future__ import annotations
 
@@ -18,6 +20,10 @@ import json
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+
+LEVELS = ["Basement", "Main level", "Upper level"]
+CABINETS = {"base_lf": "baseLF", "upper_lf": "upperLF", "full_height_lf": "tallLF", "countertop_sf": "counterSF"}
 
 
 @dataclass
@@ -42,6 +48,10 @@ class ScanRoom:
     parts: int = 1                       # a big room scanned in parts: the app has already put them together
     overlap_sf: float = 0.0              # floor seen by more than one part, counted once
     ceiling_sf: float | None = None      # only when it isn't the floor: a sloped ceiling's real area, typed by Hunter
+    part_of: str = ""                    # a closet: the room it belongs to
+    # Worked out by the app from the cabinets it saw (or typed): base_lf, upper_lf, full_height_lf, countertop_sf.
+    cabinets: dict | None = None
+    fixed: list[str] = field(default_factory=list)  # sizes Hunter put right by hand; already in the numbers above
 
 
 def _ft_in(v: float) -> str:
@@ -80,6 +90,7 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
         raise SystemExit(f"{path} isn't a Keystone Scan file.")
     heights = {k.lower(): v for k, v in (heights or {}).items()}
     rooms: list[ScanRoom] = []
+    ids: list[tuple] = []
     for r in data.get("rooms", []):
         name = r.get("name") or f"Room {len(rooms) + 1}"
         walls = r.get("walls", [])
@@ -89,12 +100,17 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
         openings_sf = sum(o.get("widthFt", 0) * o.get("heightFt", 0) for o in doors + windows + holes)
         # A wall's area from its own height, unless the height was given: then every wall is that tall.
         # A wall with a sloped or vaulted top carries its own area (areaSF) from its outline.
-        gross = sum(w.get("lengthFt", 0) * height if name.lower() in heights else (w.get("areaSF") or w.get("lengthFt", 0) * w.get("heightFt", height)) for w in walls)
+        # A room with one keeps its slope: every wall goes up or down by the same amount.
+        gross = sum(w.get("areaSF") or w.get("lengthFt", 0) * w.get("heightFt", height) for w in walls)
+        if name.lower() in heights:
+            sloped = any(w.get("areaSF") for w in walls)
+            more = height - (r.get("ceilingHeightFt") or height)
+            gross = max(0.0, gross + more * ceiling_lf) if sloped else ceiling_lf * height if walls else 0.0
         # Baseboard runs along the floor, so doorways and open walls (not windows) come out of it.
         floor_lf = max(0.0, ceiling_lf - sum(o.get("widthFt", 0) for o in doors + holes))
         rooms.append(ScanRoom(
             name=name,
-            level=r.get("level", ""),
+            level=(r.get("level") or "").strip(),
             height_ft=round(height, 2),
             floor_sf=round(r.get("floorAreaSF", 0.0), 2),
             ceiling_perimeter_lf=round(ceiling_lf, 2),
@@ -111,7 +127,10 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
             parts=int(r.get("parts") or 1),
             overlap_sf=round(float(r.get("overlapSF") or 0), 2),
             ceiling_sf=round(r["ceilingAreaSF"], 2) if r.get("ceilingTyped") and r.get("ceilingAreaSF") else None,
+            cabinets={k: round(float(c.get(v) or 0), 1) for k, v in CABINETS.items()} if (c := r.get("cabinets")) else None,
+            fixed=[x for x in r.get("fixed") or [] if isinstance(x, str)],
         ))
+        ids.append((r.get("id"), r.get("partOf")))
     # Two rooms with the same name get (1), (2), as the ESX reader did.
     counts: dict[str, int] = {}
     for r in rooms:
@@ -121,7 +140,22 @@ def read_scan(path: Path, heights: dict[str, float] | None = None) -> list[ScanR
         if counts[r.name] > 1:
             seen[r.name] = seen.get(r.name, 0) + 1
             r.name = f"{r.name} ({seen[r.name]})"
-    return rooms
+    # A closet names the room it belongs to and is listed right after it, level by level from the bottom up.
+    names = {i: r.name for (i, _), r in zip(ids, rooms) if i}
+    for (i, of), r in zip(ids, rooms):
+        r.part_of = names.get(of, "") if of != i else ""
+    order = {r.name: n for n, r in enumerate(rooms)}
+    levels: list[str] = []
+    for r in rooms:
+        if r.level not in levels:
+            levels.append(r.level)
+    levels.sort(key=lambda x: LEVELS.index(x) if x in LEVELS else 99 if not x else 10)
+    return sorted(rooms, key=lambda r: (levels.index(r.level), order[r.part_of or r.name], bool(r.part_of), order[r.name]))
+
+
+def _cabinets(c: dict) -> str:
+    said = {"base_lf": "base {:g} LF", "upper_lf": "uppers {:g} LF", "full_height_lf": "full-height {:g} LF", "countertop_sf": "countertop {:g} SF"}
+    return ", ".join(t.format(c[k]) for k, t in said.items() if c.get(k)) or "none"
 
 
 def main(argv=None) -> int:
@@ -141,7 +175,13 @@ def main(argv=None) -> int:
     data = json.loads(args.scan.read_text(encoding="utf-8"))
     print(f"Keystone Scan of #{data.get('jobNumber', '?')} {data.get('jobName', '')} ({len(rooms)} rooms, iPhone LiDAR)")
     print(f"{'Room':<26} {'Ht ft':>6} {'Floor SF':>9} {'Wall SF':>8} {'Floor LF':>9} {'Ceil LF':>8}")
+    levels = list(dict.fromkeys(r.level for r in rooms))
+    level = None
     for r in rooms:
+        if levels != [""] and r.level != level:
+            level = r.level
+            on = [x for x in rooms if x.level == level]
+            print(f"-- {level or 'No level set'}: {sum(x.floor_sf for x in on):.2f} SF floor, {sum(x.wall_sf for x in on):.2f} SF walls, {sum(x.floor_perimeter_lf for x in on):.2f} LF floor perimeter")
         print(f"{r.name[:26]:<26} {r.height_ft:>6.2f} {r.floor_sf:>9.2f} {r.wall_sf:>8.2f} {r.floor_perimeter_lf:>9.2f} {r.ceiling_perimeter_lf:>8.2f}")
     # Warnings first, before anyone uses the numbers.
     if any(r.check for r in rooms):
@@ -157,6 +197,13 @@ def main(argv=None) -> int:
     for r in rooms:
         if r.ceiling_sf:
             print(f"  {r.name}: ceiling {r.ceiling_sf:.2f} SF (typed in the app; not the same as the floor)")
+    for r in rooms:
+        if r.part_of:
+            print(f"  {r.name}: closet of {r.part_of}, measured on its own (not in that room's line)")
+        if r.cabinets:
+            print(f"  {r.name}: cabinets the scanner saw: {_cabinets(r.cabinets)}")
+        if r.fixed:
+            print(f"  {r.name}: sizes Hunter put right by hand (already in the numbers above): {'; '.join(r.fixed)}")
     for r in rooms:
         extra = r.openings + [f"fixture: {f}" for f in r.fixtures] + [f"curved wall {c}" for c in r.curved_walls] + [_extra(x) for x in r.extras]
         if extra:
