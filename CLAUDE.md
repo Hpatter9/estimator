@@ -59,6 +59,9 @@ an old branch wholesale: it can delete newer work. Bring its rules over by hand.
 - `references/common_items.md` and `price_book.csv` come from Forefront's past estimates (`py -m estimator build-skill`).
 - `references/xactimate_prices.csv` and `component_costs.csv` come from Xactimate rate-sheet PDFs
   (`py -m estimator import-pricelist <items.pdf> --components <components.pdf>`), loaded each month on the estimating PC.
+- List prices are brought up to today in one place, `list_rows()` in the skill's `price_lookup.py` (0.2% a month, at most 12 months; Hunter,
+  Dec 2026). Never read `xactimate_prices.csv` for a price anywhere else. `references/price_updates.csv` (not on GitHub) corrects single
+  items: `py -m estimator newer-prices <jobs folder>`, run weekly by Keystone.
 - `references/component_costs_manual.csv` and `selectors.csv` are typed by hand, from real rate sheets and Hunter's rough drafts only.
 
 ## Tests

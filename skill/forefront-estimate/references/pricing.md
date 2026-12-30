@@ -10,6 +10,9 @@ minimum, pricing to a target, markup, mitigation estimates, small adds.
 - Put several searches in one call, **each in its own quotes**. Loose words are one search. Copy the description and the unit **exactly** (use `--json` to avoid retyping).
 - It shows one column per Xactimate list loaded (CODE8X = Denver metro, COBO8X = Boulder County), then Forefront's
   history: `now`, `median`, `last used`, `used`. `references/common_items.md` lists the most-used items.
+- **The list prices shown are already today's** (Hunter): the lookup adds 0.2% for every month since the list came out,
+  and a price marked + comes from newer Xactimate estimates that two or more jobs agree on. Use the number as shown.
+  Never raise it again, and never take a price straight from `xactimate_prices.csv`. Leave `price_list` as the list's own name.
 - `--components <words>` shows material, equipment and labor component costs, for a bid item or an allowance.
 - When Xactimate's trade summary is loaded, each list item also shows labor hours and material per unit. Use them to
   build a price for work that isn't on the list (labor hours x labor rate, plus material), to check a labor quantity,
@@ -27,7 +30,8 @@ minimum, pricing to a target, markup, mitigation estimates, small adds.
    it as history.
 4. An existing Xactimate PDF keeps its own prices: `price_source: "xactimate"`.
 
-If the job's market isn't loaded, use the nearest list and say so. If the lookup says the list is out of date, say so.
+If the job's market isn't loaded, use the nearest list and say so. If the lookup says to load this month's list, say so: raising by the month
+misses the items that jump, and an adjuster prices from a newer list.
 A Xactimate .PLX file is encrypted and can't be read; lists are loaded on the office PC from a rate-sheet PDF.
 
 ## Labor minimums (every job, Hunter's rule)

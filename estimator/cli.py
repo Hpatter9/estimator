@@ -10,6 +10,7 @@
   python -m estimator export output/job.json --format agreement   # re-export an edited estimate
   python -m estimator markup                                 # your markup on past jobs
   python -m estimator refresh-prices                         # price book: recent prices + yearly increase
+  python -m estimator newer-prices "G:/My Drive/Keystone/Jobs"   # correct the loaded list from newer Xactimate estimates
   python -m estimator build-skill                            # -> dist/forefront-estimate.skill for Claude
   python -m estimator import-pricelist PRICELIST_DENVER.pdf --components PRICELIST_DENVER_COMPONENTS.pdf
                                                              # this month's Xactimate prices -> the skill
@@ -39,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("list", help="list what's in the library")
     sub.add_parser("refresh-prices", help="rebuild the skill's price book from your library: recent prices and your yearly price increase")
+    np = sub.add_parser("newer-prices", help="correct the loaded Xactimate price list from newer estimates in the job folders")
+    np.add_argument("jobs", type=Path, help="the folder of job folders; only read")
     bs = sub.add_parser("build-skill", help="build the Claude skill file from your library (price book, markup)")
     bs.add_argument("--out", type=Path, default=Path("dist/forefront-estimate.skill"))
     bs.add_argument("--markup", type=float, help="markup %% for customer documents (saved as your company setting)")
@@ -99,6 +102,17 @@ def main(argv: list[str] | None = None) -> int:
               + (f", {info['trade_summary']} trade-summary items" if "trade_summary" in info else "")
               + (f"; the market's older list removed ({info['older_rows_removed']} rows)" if info.get("older_rows_removed") else ""))
         print("Now run build-skill and upload the new skill file.")
+        return 0
+    if args.cmd == "newer-prices":
+        from .newer_prices import refresh
+        from .skill_build import SKILL
+        if not (SKILL / "references" / "xactimate_prices.csv").exists() or not args.jobs.is_dir():
+            print("No price list is loaded, or the jobs folder isn't there: nothing to do.")
+            return 0
+        info = refresh(args.jobs, SKILL / "references", Path("data/newer_prices.json"))
+        for desc, was, now in info["moved"]:
+            print(f"  {desc}: ${was:,.2f} on the list, ${now:,.2f} now")
+        print(f"{info['prices']} list prices corrected from {info['estimates']} newer Xactimate estimates; {len(info['moved'])} had jumped.")
         return 0
     if args.cmd == "pack-skill":
         from .skill_build import package

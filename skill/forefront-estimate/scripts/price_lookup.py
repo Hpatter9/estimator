@@ -12,7 +12,8 @@
                                                      # (component_costs.csv + hand-entered component_costs_manual.csv)
 
 One price column per Xactimate price list in references/xactimate_prices.csv (CODE8X_OCT26 = Denver,
-COBO8X_OCT26 = Boulder, ...); `now` / `median` / `last used` / `used` come from Forefront's past estimates
+COBO8X_OCT26 = Boulder, ...), **already brought up to today**: 0.2% is added for every month since the list came out, and a
+price marked + is what newer Xactimate estimates on file charge (references/price_updates.csv). Use it as shown. `now` / `median` / `last used` / `used` come from Forefront's past estimates
 (references/price_book.csv): `now` is what to charge today (the last 12 months' prices, or an older price raised by
 Forefront's own yearly increase). A `now` marked * is only the all-time median, because this copy of the price book has no
 current prices; the note under the table says so. With --list, items on that list come first. `labor hr` / `material` (when the trade summary is loaded) split Xactimate's price
@@ -40,6 +41,7 @@ PRICES = Path(os.environ["FOREFRONT_PRICE_DIR"]) if os.environ.get("FOREFRONT_PR
 LIST = PRICES / "xactimate_prices.csv"
 COMPONENTS = PRICES / "component_costs.csv"
 MANUAL_COMPONENTS = REF / "component_costs_manual.csv"   # costs entered by hand; import-pricelist never touches it
+UPDATES = PRICES / "price_updates.csv"         # prices off newer Xactimate estimates (python -m estimator newer-prices)
 TRADE = PRICES / "trade_summary.csv"   # Xactimate's trade summary: labor hours and material per unit, per item
 
 
@@ -48,6 +50,55 @@ def _read(path: Path) -> list[dict]:
         return []
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+MONTHLY = 0.002        # Denver list prices, matched item by item over 2026, went up about this much a month (Hunter's yes, Dec 2026)
+MOST_MONTHS = 12       # a list older than this isn't raised further: it has to be replaced
+MONTHS = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
+
+
+def today() -> date:
+    """Today, or FOREFRONT_TODAY (the tests' fixed day)."""
+    return date.fromisoformat(os.environ["FOREFRONT_TODAY"]) if os.environ.get("FOREFRONT_TODAY") else date.today()
+
+
+def list_month(name: str) -> int | None:
+    """The month a price list is for, counted in months: CODE8X_OCT26, CODE8X_02MAY26. None when the name has none."""
+    m = re.search(r"_(?:\d\d)?([A-Z]{3})(\d{2})$", str(name).strip().upper())
+    return (2000 + int(m.group(2))) * 12 + MONTHS[m.group(1)] if m and m.group(1) in MONTHS else None
+
+
+def behind(name: str, on: date | None = None) -> int:
+    """Whole months from a price list's month to today; 0 when it's current or has no month."""
+    on, month = on or today(), list_month(name)
+    return max(0, on.year * 12 + on.month - month) if month is not None else 0
+
+
+def raised(price: float, name: str, on: date | None = None) -> float:
+    """A price off that list, brought up to today."""
+    return round(price * (1 + MONTHLY) ** min(behind(name, on), MOST_MONTHS) + 1e-9, 2)
+
+
+def _item(r) -> tuple[str, str]:
+    return r["description"].lower(), r["unit"].upper()
+
+
+def list_rows(plist: str | None = None) -> list[dict]:
+    """The loaded price lists with `price` as of today. `printed` is the list's own price; `newer` is the newer list the
+    price was seen on, "" when it is only raised by the month."""
+    seen = {(r["price_list"].split("_")[0], *_item(r)): r for r in _read(UPDATES)}
+    out = []
+    for r in _read(LIST):
+        name = r["price_list"]
+        if plist and name != plist:
+            continue
+        r["printed"], r["newer"] = float(r["price"]), ""
+        new = seen.get((name.split("_")[0], *_item(r)))
+        if new and (list_month(new["price_list"]) or 0) > (list_month(name) or 10 ** 9):
+            r["newer"] = new["price_list"]
+        r["price"] = raised(float(new["price"]), new["price_list"]) if r["newer"] else raised(r["printed"], name)
+        out.append(r)
+    return out
 
 
 SAME = {"lace": ("lace", "lacing"), "lacing": ("lacing", "lace")}      # one job, two spellings on the lists
@@ -107,9 +158,8 @@ class Prices:
         self.market = plist
         self.book = {(r["description"].lower(), r["unit"].upper()): r for r in _read(BOOK)}
         self.lists: dict[str, dict] = {}
-        for r in _read(LIST):
-            if not plist or r["price_list"] == plist:
-                self.lists.setdefault(r["price_list"], {})[(r["description"].lower(), r["unit"].upper())] = r
+        for r in list_rows(plist):
+            self.lists.setdefault(r["price_list"], {})[_item(r)] = r
         self.names = sorted(self.lists)
         self.listed = {k: v for name in self.names for k, v in self.lists[name].items()}
         # A labor minimum is worded differently on the list: show its history on the list's line, not as a second, older price.
@@ -144,7 +194,8 @@ class Prices:
         b, t = self.book.get(key), self.trade.get(key)
         num = lambda r, k: float(r[k]) if r and r.get(k) not in (None, "") else None
         return {"description": (self.listed.get(key) or b)["description"], "unit": key[1],
-                "list": {n: float(self.lists[n][key]["price"]) for n in self.names if key in self.lists[n]},
+                "list": {n: self.lists[n][key]["price"] for n in self.names if key in self.lists[n]},
+                "newer": {n: self.lists[n][key]["newer"] for n in self.names if key in self.lists[n] and self.lists[n][key]["newer"]},
                 "now": num(b, "now_price"), "median": num(b, "median_price"), "last_used": (b or {}).get("last_used") or None,
                 "used": int(b["times_used"]) if b else 0, "labor_hours": num(t, "hours_per_unit"), "material": num(t, "material_per_unit")}
 
@@ -161,7 +212,10 @@ class Prices:
         fmt = lambda r, k, w=9: f"{float(r[k]):>{w},.2f}" if r and r.get(k) not in (None, "") else f"{'-':>{w}}"
         for key in shown:
             b, t = self.book.get(key), self.trade.get(key)
-            cols = "".join(" " + fmt(self.lists[n].get(key), "price", 12) for n in names)
+            cols = ""
+            for n in names:
+                r = self.lists[n].get(key)
+                cols += " " + (fmt(r, "price", 11) + "+" if r and r["newer"] else fmt(r, "price", 12))
             now = fmt(b, "median_price", 8) + "*" if self.undated(key) else fmt(b, "now_price")
             latest = " " + fmt(b, "latest_price") if late else ""
             tr = (f" {float(t['hours_per_unit']):>8.3f} {float(t['material_per_unit']):>9,.2f}" if t else f" {'-':>8} {'-':>9}") if self.trade else ""
@@ -203,7 +257,7 @@ def _any_whole(a, words: list[str]) -> bool:
 
 def _run(a, todo: list[list[str]], limit: int) -> int:
     prices = None if a.components else Prices(a.plist)
-    out, found, star = [], 0, False
+    out, found, star, plus = [], 0, False, False
     for words in todo:
         said = " ".join(words)
         if len(todo) > 1 and not a.json:
@@ -218,6 +272,7 @@ def _run(a, todo: list[list[str]], limit: int) -> int:
             hits, every = prices.find(words, a.unit)
             out[-1].update(matches_every_word=every, items=[prices.row(k) for k in hits[:limit]])
             star = star or any(prices.undated(k) for k in hits[:limit])
+            plus = plus or any(lst[k]["newer"] for k in hits[:limit] for lst in prices.lists.values() if k in lst)
             if a.json:
                 pass
             elif not hits:
@@ -233,28 +288,26 @@ def _run(a, todo: list[list[str]], limit: int) -> int:
     if star:
         print("\nNOTE: * is not today's price: only the median of every price ever charged is on file. Use the list's column when there is one; "
               "else use it and tell Hunter which lines were priced that way.")
-    stale = stale_lists(prices.names) if prices else ""
-    if stale:
-        print(f"\nNOTE: the Xactimate price list loaded is from {stale}. Prices have probably gone up since: tell Hunter to load the new "
-              "month's list (Keystone loads its PDF).")
+    if prices and (note := raised_note(prices.names)):
+        print(f"\nNOTE: {note}" + (" + is the price on newer Xactimate estimates." if plus else ""))
+    if stale := stale_lists(prices.names) if prices else "":
+        print(f"\nNOTE: the Xactimate price list loaded is from {stale}. Raising it by the month misses the items that jump: tell Hunter "
+              "to load this month's list (Keystone loads its PDF).")
     return 0 if found else 1
 
 
-MONTHS = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
+def raised_note(names: list[str]) -> str:
+    """How far the lists' prices were raised, as words; "" when the lists are this month's."""
+    up = [(n, min(behind(n), MOST_MONTHS)) for n in names]
+    said = [f"{n} by {((1 + MONTHLY) ** m - 1) * 100:.1f}%" for n, m in up if m]
+    return f"list prices are already brought up to today ({', '.join(said)}). Use them as shown; never raise them again." if said else ""
 
 
 def stale_lists(names: list[str], today: date | None = None) -> str:
-    """The loaded price lists more than a month behind today ("CODE8X_OCT26" in December), as words; "" when current."""
-    today = today or date.today()
-    old = []
-    for n in names:
-        m = re.search(r"_([A-Z]{3})(\d{2})$", n)
-        if not m or m.group(1) not in MONTHS:
-            continue
-        behind = (today.year - (2000 + int(m.group(2)))) * 12 + today.month - MONTHS[m.group(1)]
-        if behind > 1:
-            old.append(f"{m.group(1).title()} 20{m.group(2)} ({n})")
-    return ", ".join(old)
+    """The loaded price lists three months or more behind ("CODE8X_OCT26" in January), as words; "" when none is."""
+    old = [n for n in names if behind(n, today) >= 3]
+    return ", ".join(f"{month.title()} {(list_month(n) - 1) // 12} ({n})" for n in old
+                     for month, i in MONTHS.items() if i == (list_month(n) - 1) % 12 + 1)
 
 
 if __name__ == "__main__":

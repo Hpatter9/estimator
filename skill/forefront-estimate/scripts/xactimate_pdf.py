@@ -207,6 +207,19 @@ ACTION = re.compile(r"^(r&r|remove|install|detach & reset) ")
 _listed = None
 
 
+def list_name(d: dict, when) -> str:
+    """The price list as printed: "CODE8X_OCT26, prices brought up to December 2026" when lines are above that list's own."""
+    import price_lookup as pl
+    name = str(d.get("price_list") or "").strip()
+    own = {(r["description"].lower(), r["unit"].upper()): r["printed"] for r in pl.list_rows(name.upper())} if name else {}
+    moved = any(i.get("price_source") == "price_list" and "labor minimum" not in i["description"].lower()
+                and abs(float(i.get("unit_price") or 0) - own.get((" ".join(i["description"].split()).lower(), str(i.get("unit") or "").upper()), float(i.get("unit_price") or 0))) > 0.005
+                for s in d.get("sections") or [] for i in s.get("items") or [])
+    return f"{name}, prices brought up to {when:%B %Y}" if moved else name
+
+
+
+
 def listed_category(desc: str) -> list[str]:
     """The category names the current price list allows for this item; [] when the item (or the list) isn't here."""
     global _listed
@@ -406,7 +419,7 @@ def render_xactimate(job, company: dict, path: Path):
         info([("Type of Estimate:", d.get("type_of_estimate") or x.get("type_of_estimate", ""), "", ""),
               ("Date Entered:", date_s, "Date Assigned:", "")]),
         Spacer(1, 12),
-        info([("Price List:", d.get("price_list") or x.get("price_list", ""), "", ""),
+        info([("Price List:", list_name(d, job.date) or x.get("price_list", ""), "", ""),
               ("Labor Efficiency:", x.get("labor_efficiency", ""), "", ""), ("Estimate:", est, "", "")]),
         Spacer(1, 14),
         Paragraph(f"<b>Total Estimate: {n2(grand)}</b>", P),

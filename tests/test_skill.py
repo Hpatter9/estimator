@@ -272,7 +272,7 @@ def test_read_scan_curved_walls_stairs_and_railings(tmp_path):
 
 
 def test_price_book_tracks_rising_prices():
-    """Recent prices win over the all-time median, and an item not charged in a year is raised by the yearly trend."""
+    """Recent prices win over the all-time median, and every price is brought up to today by the yearly trend."""
     from datetime import date
     from estimator.models import Estimate, LineItem, Section
 
@@ -286,31 +286,133 @@ def test_price_book_tracks_rising_prices():
         return Estimate(estimate_date=d, sections=[Section(name="Room", items=[LineItem(description=n, unit=u, unit_price=p, quantity=1) for n, u, p in items])])
 
     ests = [
-        est(date(2024, 3, 1), [("Drywall - hung", "SF", 2.00), ("Paint walls", "SF", 1.00), ("Old trim", "LF", 5.00)]),
-        est(date(2024, 6, 1), [("Drywall - hung", "SF", 2.00), ("Paint walls", "SF", 1.00)]),
-        est(date(2025, 3, 1), [("Drywall - hung", "SF", 2.10), ("Paint walls", "SF", 1.05)]),
-        est(date(2026, 3, 1), [("Drywall - hung", "SF", 2.20), ("Paint walls", "SF", 1.10)]),
-        est(date(2026, 9, 1), [("Drywall - hung", "SF", 2.30), ("Paint walls", "SF", 1.10)]),
+        est(date(2024, 3, 1), [("Drywall - hung", "SF", 2.00), ("Old trim", "LF", 5.00)]),
+        est(date(2025, 3, 1), [("Drywall - hung", "SF", 2.10)]),
+        est(date(2026, 3, 1), [("Drywall - hung", "SF", 2.20)]),
+        est(date(2026, 9, 1), [("Drywall - hung", "SF", 2.30)]),
     ]
     rows, info = skill_build.price_book_rows(Lib(ests), today=date(2026, 12, 1))
     by = {r["description"]: r for r in rows}
-    assert 4.0 < info["trend_pct_per_year"] < 6.0  # about 5% a year
-    assert info["as_of"] == "2026-09-01"
-    assert by["Drywall - hung"]["recent_price"] == 2.25  # Mar + Sep 2026
-    assert by["Drywall - hung"]["now_price"] == 2.25
-    assert by["Drywall - hung"]["median_price"] == 2.10
-    # Not charged since March 2024: the latest price raised by the yearly increase for ~2.75 years.
+    assert info == {"as_of": "2026-09-01", "trend_pct_per_year": 2.4}       # too little to measure: the usual pace
+    assert by["Drywall - hung"]["recent_price"] == 2.25                     # Mar + Sep 2026
+    assert by["Drywall - hung"]["now_price"] == 2.28                        # the same two, each brought up to December
     assert by["Old trim"]["recent_price"] == "" and by["Old trim"]["last_used"] == "2024-03-01"
-    assert 5.5 < by["Old trim"]["now_price"] < 5.9
+    assert by["Old trim"]["now_price"] == 5.34                              # 2.75 years at 2.4%
+
+
+def test_yearly_trend_ignores_prices_changed_by_hand():
+    """Only a price two jobs agree on counts, matched by the list's month, so marked-up jobs can't make or hide an increase."""
+    uses = {}
+    for n in range(25):
+        base = 10.0 + n
+        uses[f"item {n}"] = [(base, "CODE8X_OCT25", "a"), (base, "CODE8X_OCT25", "b"), (base * 1.4, "CODE8X_OCT25", "marked up"),
+                             (round(base * 1.03, 2), "CODE8X_OCT26", "c"), (round(base * 1.03, 2), "CODE8X_OCT26", "d"), (base * 0.5, "CODE8X_OCT26", "cut"),
+                             (base * 2, "COCS8X_OCT26", "e"), (base * 2, "COCS8X_OCT26", "f")]      # another city is another list
+    assert 0.029 < skill_build.price_trend(uses) < 0.031
+    assert skill_build.price_trend(dict(list(uses.items())[:5])) == skill_build.USUAL_TREND
+
+
+def _lookup():
+    return skill_build._price_lookup()
+
+
+def test_list_prices_are_brought_up_to_today(tmp_path, monkeypatch):
+    import shutil
+    pl = _lookup()
+    assert pl.list_month("CODE8X_02MAY26") == pl.list_month("CODE8X_MAY26") == 2026 * 12 + 5
+    shutil.copy(SAMPLE_PRICES / "xactimate_prices.csv", tmp_path)
+    monkeypatch.setattr(pl, "LIST", tmp_path / "xactimate_prices.csv")
+    monkeypatch.setattr(pl, "UPDATES", tmp_path / "price_updates.csv")
+    price = lambda: next(r for r in pl.list_rows("CODE8X_OCT26") if r["description"].startswith("Laminate"))
+    for day, want in [("2026-10-20", 5.10), ("2026-09-01", 5.10), ("2027-01-15", 5.13), ("2027-10-01", 5.22), ("2029-10-01", 5.22)]:
+        monkeypatch.setenv("FOREFRONT_TODAY", day)
+        assert price()["price"] == want and price()["printed"] == 5.10, day
+    # A newer month seen on real estimates wins; one from the list's own month or before doesn't.
+    monkeypatch.setenv("FOREFRONT_TODAY", "2026-12-15")
+    head = "description,unit,price,price_list,jobs\n"
+    (tmp_path / "price_updates.csv").write_text(head + "Laminate - simulated wood flooring - snaplock,SF,6.00,CODE8X_NOV26,2\n")
+    assert price()["price"] == 6.01 and price()["newer"] == "CODE8X_NOV26"
+    (tmp_path / "price_updates.csv").write_text(head + "Laminate - simulated wood flooring - snaplock,SF,6.00,CODE8X_SEP26,2\n")
+    assert price()["price"] == 5.12 and price()["newer"] == ""
 
 
 def test_price_lookup_warns_about_an_old_price_list():
-    import importlib.util
     from datetime import date
-    spec = importlib.util.spec_from_file_location("pl", skill_build.SKILL / "scripts" / "price_lookup.py")
-    pl = importlib.util.module_from_spec(spec); spec.loader.exec_module(pl)
-    assert "Oct 2026" in pl.stale_lists(["CODE8X_OCT26"], today=date(2026, 12, 5))
-    assert pl.stale_lists(["CODE8X_NOV26"], today=date(2026, 12, 5)) == ""
+    pl = _lookup()
+    assert pl.stale_lists(["CODE8X_OCT26"], today=date(2027, 1, 5)) == "Oct 2026 (CODE8X_OCT26)"
+    assert pl.stale_lists(["CODE8X_DEC26"], today=date(2027, 3, 5)) == "Dec 2026 (CODE8X_DEC26)"
+    assert pl.stale_lists(["CODE8X_OCT26"], today=date(2026, 12, 5)) == ""
+
+
+def test_lookup_says_its_prices_are_already_raised(monkeypatch):
+    monkeypatch.setenv("FOREFRONT_TODAY", "2027-04-10")
+    out = run("price_lookup.py", "snaplock", "--list", "CODE8X_OCT26")
+    assert "5.16" in out and "CODE8X_OCT26 by 1.2%" in out and "never raise them again" in out and "load this month's list" in out
+    (found,) = json.loads(run("price_lookup.py", "snaplock", "--list", "CODE8X_OCT26", "--json"))
+    assert found["items"][0]["list"] == {"CODE8X_OCT26": 5.16}
+
+
+def _newer(job, items, name="CODE8X_NOV26"):
+    return {"job": job, "list": name, "items": [list(i) for i in items]}
+
+
+def test_newer_estimates_correct_the_loaded_list():
+    from estimator.newer_prices import agreed_prices
+    rows = [{"description": f"Item {c}", "unit": "SF", "printed": 10.0, "price_list": "CODE8X_OCT26", "remove": "0", "replace": "10"} for c in "abcdefghi"]
+    rows += [{"description": "Backer", "unit": "SF", "printed": 8.0, "price_list": "CODE8X_OCT26", "remove": "0", "replace": "8"},
+             {"description": "R&R Backer", "unit": "SF", "printed": 9.0, "price_list": "CODE8X_OCT26", "remove": "1", "replace": "8"},
+             {"description": "Plumbing - Labor Minimum", "unit": "EA", "printed": 390.0, "price_list": "CODE8X_OCT26", "remove": "0", "replace": "390"}]
+    plain = [(f"Item {c}", "SF", 10.02) for c in "abcdefghi"]
+    odd = [("Backer", "SF", 9.5), ("Plumbing - Labor Minimum", "EA", 100.0)]
+    by = lambda found: {r["description"]: r["price"] for r in agreed_prices(found, rows)}
+    got = by([_newer("one", plain + odd), _newer("two", plain + odd)])
+    assert got["Backer"] == 9.5 and got["R&R Backer"] == 10.5 and "Plumbing - Labor Minimum" not in got
+    assert by([_newer("one", plain + odd), _newer("one", plain + odd)]) == {}                       # two files, one job
+    dear = [(d, u, p * 1.4) for d, u, p in plain + odd]
+    assert by([_newer("one", dear), _newer("two", dear)]) == {}                                     # marked up as a whole
+    assert by([_newer("one", plain + odd, "COCS8X_NOV26"), _newer("two", plain + odd, "COCS8X_NOV26")]) == {}   # a city that isn't loaded
+
+
+def test_newer_prices_reads_the_job_folders_once(tmp_path, monkeypatch):
+    from estimator import newer_prices
+    pl, refs, jobs = _lookup(), tmp_path / "refs", tmp_path / "jobs"
+    refs.mkdir()
+    (refs / "xactimate_prices.csv").write_text("description,unit,price,remove,replace,category,price_list,source\n"
+                                               + "".join(f"Item {c},SF,10.00,0,10.00,X,CODE8X_OCT26,list\n" for c in "abcdefghi"))
+    opened = []
+
+    def read(path, wanted):
+        opened.append(path.name)
+        assert wanted("CODE8X_NOV26") and not wanted("CODE8X_OCT26") and not wanted("COCS8X_NOV26")
+        return None if path.name == "photos.pdf" else {"list": "CODE8X_NOV26", "items": [[f"Item {c}", "SF", 12.0 if c == "a" else 10.02] for c in "abcdefghi"]}
+    monkeypatch.setattr(newer_prices, "_read_pdf", read)
+    for f in ("9001 Sample/estimate/x.pdf", "9002 Example/files/y.pdf", "9002 Example/photos.pdf"):
+        (jobs / f).parent.mkdir(parents=True, exist_ok=True)
+        (jobs / f).write_bytes(b"%PDF")
+    info = newer_prices.refresh(jobs, refs, tmp_path / "cache.json")
+    assert info["estimates"] == 2 and info["prices"] == 9 and info["moved"] == [("Item a", 10.0, 12.0)]
+    text = (refs / "price_updates.csv").read_text()
+    assert "Item a,SF,12.0,CODE8X_NOV26,2" in text and "Sample" not in text
+    assert newer_prices.refresh(jobs, refs, tmp_path / "cache.json") == info and len(opened) == 3
+
+
+def test_an_estimate_is_right_at_the_printed_price_and_at_todays(monkeypatch):
+    pl = _lookup()
+    import check_estimate, xactimate_pdf
+    from datetime import date
+    monkeypatch.setattr(pl, "LIST", SAMPLE_PRICES / "xactimate_prices.csv")
+    monkeypatch.setenv("FOREFRONT_TODAY", "2027-06-10")
+    check_estimate._lists.cache_clear()
+    try:
+        def look(price):
+            i = {"description": "Laminate - simulated wood flooring - snaplock", "unit": "SF", "quantity": 100, "unit_price": price, "price_source": "price_list"}
+            d = {"price_list": "CODE8X_OCT26", "sections": [{"name": "Den", "items": [i]}]}
+            return " ".join(check_estimate.prices(d, [("Den", i)], "CODE8X_OCT26")[1]), xactimate_pdf.list_name(d, date(2027, 6, 10))
+        assert "aren't at" not in look(5.10)[0] and look(5.10)[1] == "CODE8X_OCT26"
+        assert "aren't at" not in look(5.18)[0] and look(5.18)[1] == "CODE8X_OCT26, prices brought up to June 2027"
+        assert "aren't at" in look(5.60)[0]
+    finally:
+        check_estimate._lists.cache_clear()
 
 
 def test_trade_summary_and_one_list_per_market(tmp_path):

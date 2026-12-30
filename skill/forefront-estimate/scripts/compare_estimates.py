@@ -477,7 +477,8 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
             worth = round(step * both, 2)
             if abs(step) < 0.005:
                 continue
-            if other_month and abs(step) <= 0.07 * their_price:
+            # Ours can be the same list brought up to today (price_lookup.py), a percent or two at most.
+            if other_month and abs(step) <= 0.07 * their_price or 0 < step <= max(0.011, 0.025 * their_price):
                 month["amount"], month["items"] = round(month["amount"] + worth, 2), month["items"] + 1
             elif step > 0:
                 out["priced_low"].append(entry(row, **lines_kw, their_price=their_price, ask_total=worth))

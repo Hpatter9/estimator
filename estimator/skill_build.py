@@ -197,37 +197,51 @@ def _as_date(d) -> date | None:
         return None
 
 
-def price_trend(uses_by_item: dict, min_uses: int = 3) -> float:
-    """How much Forefront's prices have gone up per year, from its own estimates: for every item charged in two or more
-    calendar years, the change in its median price from one year to the next, weighted by how often it was used and
-    averaged per year. 0.035 means about 3.5% a year. 0.0 when there isn't enough history."""
-    num = den = 0.0
-    for uses in uses_by_item.values():
-        by_year: dict[int, list[float]] = defaultdict(list)
-        for price, d in uses:
-            if d:
-                by_year[d.year].append(price)
-        years = sorted(y for y, ps in by_year.items() if len(ps) >= 1)
-        if len(uses) < min_uses or len(years) < 2:
-            continue
-        for a, b in zip(years, years[1:]):
-            pa, pb = statistics.median(by_year[a]), statistics.median(by_year[b])
-            if pa <= 0:
-                continue
-            yearly = (pb / pa) ** (1 / (b - a)) - 1
-            if abs(yearly) > 0.5:  # a different item under the same words, not inflation
-                continue
-            w = min(len(by_year[a]), len(by_year[b]))
-            num += yearly * w
-            den += w
-    return round(num / den, 4) if den else 0.0
+USUAL_TREND = 0.024     # Denver list prices over 2026, item by item; the skill's price_lookup.py raises a list by the same 0.2% a month
+
+
+def price_trend(uses_by_item: dict, min_items: int = 20) -> float:
+    """How fast Xactimate's prices are going up per year, from the estimates on file: {item: [(price, price list, job)]}.
+    The same item is compared with itself, on the same city's list, 6 to 14 months apart, and only at a price that two
+    or more jobs agree on for that month, so a price changed by hand on one job never counts. 0.024 is 2.4% a year, which
+    is also the answer when fewer than `min_items` items can be compared."""
+    agreed: dict = defaultdict(dict)
+    for item, uses in uses_by_item.items():
+        jobs: dict = defaultdict(set)
+        for price, plist, job in uses:
+            month = _price_lookup().list_month(plist or "")
+            if month and price > 0:
+                jobs[(plist.strip().upper().split("_")[0], month, round(price, 2))].add(job)
+        for (market, month, price), who in sorted(jobs.items(), key=lambda x: len(x[1])):
+            if len(who) >= 2:
+                agreed[(item, market)][month] = price
+    newest = max((m for months in agreed.values() for m in months), default=0)
+    steps = []
+    for months in agreed.values():
+        pairs = [(a, b) for a in months for b in months if 6 <= b - a <= 14 and a >= newest - 14]
+        if pairs:
+            a, b = max(pairs, key=lambda p: (p[1], -abs(p[1] - p[0] - 12)))
+            step = (months[b] / months[a]) ** (12 / (b - a)) - 1
+            if abs(step) < 0.5:         # a different item under the same words
+                steps.append(step)
+    return round(min(0.08, max(0.0, statistics.median(steps))), 4) if len(steps) >= min_items else USUAL_TREND
+
+
+def _price_lookup():
+    """The skill's own price_lookup.py: how a list's month is read and a price brought up to today live only there."""
+    import sys
+    folder = str(SKILL / "scripts")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import price_lookup
+    return price_lookup
 
 
 def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dict]:
     """Every distinct line item with the prices you've charged, and when (no customer data). Besides the all-time
     median: `recent_price`, the median over the 12 months before your newest estimate; `last_used`; and `now_price`,
-    what to charge today: the recent price, or for an item not charged in the last year its latest price raised by your
-    own yearly price increase for the time since. Returns the rows and {as_of, trend_pct_per_year}."""
+    what to charge today: the median of the recent prices (or the latest, for an item not charged in the last year), each
+    first brought up to today by the yearly price increase. Returns the rows and {as_of, trend_pct_per_year}."""
     groups: dict[tuple[str, str], list] = defaultdict(list)
     trade_votes: dict[tuple[str, str], Counter] = defaultdict(Counter)
     for r in library.list():
@@ -237,13 +251,14 @@ def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dic
                 continue
             desc = FOOTER.sub("", item.description)
             key = (_norm(desc), item.unit.upper())
-            groups[key].append((desc, item.unit_price, item.quantity, _as_date(est.estimate_date)))
+            groups[key].append((desc, item.unit_price, item.quantity, _as_date(est.estimate_date), est.price_list,
+                                est.address.strip().lower() or est.customer.strip().lower() or r["id"]))
             if item.group:
                 trade_votes[key][item.group] += 1
     dated = [u[3] for uses in groups.values() for u in uses if u[3]]
     as_of = max(dated) if dated else (today or date.today())
     today = today or date.today()
-    trend = price_trend({k: [(u[1], u[3]) for u in uses] for k, uses in groups.items()})
+    trend = price_trend({k: [(u[1], u[4], u[5]) for u in uses] for k, uses in groups.items()})
     year_ago = as_of - timedelta(days=365)
     rows = []
     for key, uses in groups.items():
@@ -251,11 +266,8 @@ def price_book_rows(library, today: date | None = None) -> tuple[list[dict], dic
         latest = max(uses, key=lambda u: u[3] or date.min)
         recent = [u[1] for u in uses if u[3] and u[3] >= year_ago]
         last = latest[3]
-        if recent:
-            now = statistics.median(recent)
-        else:
-            years = max(0.0, ((today - last).days / 365.25)) if last else 0.0
-            now = latest[1] * (1 + trend) ** years
+        now = statistics.median(u[1] * (1 + trend) ** (max(0, (today - u[3]).days) / 365.25 if u[3] else 0)
+                                for u in ([u for u in uses if u[3] and u[3] >= year_ago] or [latest]))
         rows.append({
             "description": latest[0], "unit": key[1],
             "median_price": round(statistics.median(prices), 2), "latest_price": round(latest[1], 2),

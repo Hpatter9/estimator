@@ -271,7 +271,7 @@ def _header(text: str, est: Estimate) -> None:
     name = grab("Estimate")
     if name:
         est.title = name
-    est.price_list = grab("Price List")
+    est.price_list = re.split(r"[\s,]", grab("Price List"))[0]
     m = re.search(r"Overhead \((\d+(?:\.\d+)?)%\)\s+Profit \((\d+(?:\.\d+)?)%\)", text)
     if m:
         est.overhead_pct, est.profit_pct = float(m[1]), float(m[2])

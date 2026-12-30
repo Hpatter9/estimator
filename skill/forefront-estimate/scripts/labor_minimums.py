@@ -129,7 +129,7 @@ def _parts() -> dict:
 @lru_cache(maxsize=None)
 def _list_prices() -> dict:
     out = {}
-    for r in pl._read(pl.LIST):
+    for r in pl.list_rows():
         out.setdefault((r["description"].lower(), r["unit"].upper()), {})[r["price_list"]] = float(r["price"])
     return out
 
@@ -168,7 +168,7 @@ def ext(i: dict) -> float:
 def minimum_for(trade: str, plist: str) -> tuple[float | None, str, str]:
     """(amount, the item's wording, where it came from)."""
     key = pl._same_minimum(f"{trade} - labor minimum")
-    rows = [r for r in pl._read(pl.LIST) if pl._same_minimum(r["description"]) == key]
+    rows = [r for r in pl.list_rows() if pl._same_minimum(r["description"]) == key]
     for r in rows:
         if r["price_list"] == plist:
             return float(r["price"]), r["description"], "price_list"
@@ -180,6 +180,12 @@ def minimum_for(trade: str, plist: str) -> tuple[float | None, str, str]:
             if pl._same_minimum(r["description"]) == key:
                 return float(r.get("now_price") or r["median_price"]), r["description"], "price_book"
     return None, "", ""
+
+
+def printed_minimum(trade: str, plist: str) -> float | None:
+    """The minimum as the job's own list prints it, before it is brought up to today."""
+    key = pl._same_minimum(f"{trade} - labor minimum")
+    return next((r["printed"] for r in pl.list_rows(plist) if pl._same_minimum(r["description"]) == key), None) if plist else None
 
 
 def work_out(data: dict, plist: str | None = None) -> list[dict]:
@@ -240,6 +246,10 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
             elif has_one:
                 r["status"] = "has one"
                 r["short"] = max(0.0, r2(amount - low)) if not need else None
+                # Written earlier, when the minimum was a little lower: still right.
+                was = printed_minimum(t, plist)
+                if r["short"] and was and min(was, amount) - low - 0.02 <= have <= max(was, amount) - low + 0.02:
+                    r["short"] = have
             elif t in DEMO_IF_ONLY_REMOVED and all(TAKEN_OUT.search(i["description"]) for _, i in work):
                 r["status"] = "tear-out only"
             elif r["left_off"]:
