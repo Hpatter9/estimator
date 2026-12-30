@@ -353,7 +353,7 @@ def test_lookup_says_its_prices_are_already_raised(monkeypatch):
 
 
 def _newer(job, items, name="CODE8X_NOV26"):
-    return {"job": job, "list": name, "items": [list(i) for i in items]}
+    return {"job": job, "list": name, "items": [[*i, len(job) + n] for n, i in enumerate(items)] + [[f"Only on {job}", "EA", 5.0, 1]]}
 
 
 def test_newer_estimates_correct_the_loaded_list():
@@ -368,6 +368,18 @@ def test_newer_estimates_correct_the_loaded_list():
     got = by([_newer("one", plain + odd), _newer("two", plain + odd)])
     assert got["Backer"] == 9.5 and got["R&R Backer"] == 10.5 and "Plumbing - Labor Minimum" not in got
     assert by([_newer("one", plain + odd), _newer("one", plain + odd)]) == {}                       # two files, one job
+    a, b = _newer("one", plain + odd), _newer("two", plain + odd)
+    assert by([a, {**a, "job": "one (old folder)"}]) == {} == by([{**a, "who": "x"}, {**b, "who": "x"}])     # one estimate, or one claim, filed twice
+    # The newest month two jobs are in wins over an older one with more jobs; between two camps, the one at list price.
+    fan = lambda price: [("Backer", "SF", price)]
+    old = [_newer(j, plain + fan(8.02)) for j in ("p", "qq", "rrr")]
+    assert by(old + [_newer(j, plain + fan(9.8), "CODE8X_DEC26") for j in ("ssss", "ttttt")])["Backer"] == 9.8
+    for first in ("a", "z"):
+        assert by([_newer(first, plain + fan(9.8)), _newer(first * 2, plain + fan(9.8)), _newer("mmm", plain + fan(8.02)), _newer("nnnn", plain + fan(8.02))])["Backer"] == 8.02
+    # An R&R whose halves aren't the plain lines' prices moves only as far as they do.
+    rows[-2].update(printed=6.0, remove="1", replace="5")
+    assert by([a, b])["R&R Backer"] == round(5 * 9.5 / 8 + 1.002, 2)
+    rows[-2].update(printed=9.0, replace="8")
     dear = [(d, u, p * 1.4) for d, u, p in plain + odd]
     assert by([_newer("one", dear), _newer("two", dear)]) == {}                                     # marked up as a whole
     assert by([_newer("one", plain + odd, "COCS8X_NOV26"), _newer("two", plain + odd, "COCS8X_NOV26")]) == {}   # a city that isn't loaded
@@ -381,10 +393,10 @@ def test_newer_prices_reads_the_job_folders_once(tmp_path, monkeypatch):
                                                + "".join(f"Item {c},SF,10.00,0,10.00,X,CODE8X_OCT26,list\n" for c in "abcdefghi"))
     opened = []
 
-    def read(path, wanted):
+    def read(path, data, wanted):
         opened.append(path.name)
         assert wanted("CODE8X_NOV26") and not wanted("CODE8X_OCT26") and not wanted("COCS8X_NOV26")
-        return None if path.name == "photos.pdf" else {"list": "CODE8X_NOV26", "items": [[f"Item {c}", "SF", 12.0 if c == "a" else 10.02] for c in "abcdefghi"]}
+        return None if path.name == "photos.pdf" else {"list": "CODE8X_NOV26", "items": [[f"Item {c}", "SF", 12.0 if c == "a" else 10.02, len(path.name) + ord(path.name[0])] for c in "abcdefghi"]}
     monkeypatch.setattr(newer_prices, "_read_pdf", read)
     for f in ("9001 Sample/estimate/x.pdf", "9002 Example/files/y.pdf", "9002 Example/photos.pdf"):
         (jobs / f).parent.mkdir(parents=True, exist_ok=True)
@@ -394,6 +406,23 @@ def test_newer_prices_reads_the_job_folders_once(tmp_path, monkeypatch):
     text = (refs / "price_updates.csv").read_text()
     assert "Item a,SF,12.0,CODE8X_NOV26,2" in text and "Sample" not in text
     assert newer_prices.refresh(jobs, refs, tmp_path / "cache.json") == info and len(opened) == 3
+    # Google Drive drops out: what was found stays, and the file is read again later rather than written off.
+    (jobs / "9003 Third").mkdir()
+    (jobs / "9003 Third" / "z.pdf").write_bytes(b"%PDF")
+    real = Path.read_bytes
+    def gone(self):
+        if self.name == "z.pdf":
+            raise OSError("offline")
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", gone)
+    (jobs / "9001 Sample/estimate/x.pdf").unlink()
+    newer_prices.refresh(jobs, refs, tmp_path / "cache.json")
+    assert (refs / "price_updates.csv").read_text() == text
+    monkeypatch.setattr(Path, "read_bytes", real)
+    newer_prices.refresh(jobs, refs, tmp_path / "cache.json")
+    assert opened[-1] == "z.pdf"
+    newer_prices.refresh(tmp_path / "not there", refs, tmp_path / "cache.json")
+    assert "Item a,SF,12.0" in (refs / "price_updates.csv").read_text()
 
 
 def test_an_estimate_is_right_at_the_printed_price_and_at_todays(monkeypatch):

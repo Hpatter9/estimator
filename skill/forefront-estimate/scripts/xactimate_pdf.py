@@ -210,11 +210,17 @@ _listed = None
 def list_name(d: dict, when) -> str:
     """The price list as printed: "CODE8X_OCT26, prices brought up to December 2026" when lines are above that list's own."""
     import price_lookup as pl
+    from check_estimate import LAB
     name = str(d.get("price_list") or "").strip()
-    own = {(r["description"].lower(), r["unit"].upper()): r["printed"] for r in pl.list_rows(name.upper())} if name else {}
-    moved = any(i.get("price_source") == "price_list" and "labor minimum" not in i["description"].lower()
-                and abs(float(i.get("unit_price") or 0) - own.get((" ".join(i["description"].split()).lower(), str(i.get("unit") or "").upper()), float(i.get("unit_price") or 0))) > 0.005
-                for s in d.get("sections") or [] for i in s.get("items") or [])
+    own = {(r["description"].lower(), r["unit"].upper()): r for r in pl.list_rows(name.upper())} if name else {}
+
+    def up(i: dict) -> bool:
+        r = own.get((" ".join(i["description"].split()).lower(), str(i.get("unit") or "").upper()))
+        if not r or i.get("price_source") != "price_list" or "labor minimum" in i["description"].lower() or LAB.search(f"{i['description']} {i.get('note') or ''}"):
+            return False
+        return r["printed"] + 0.005 < float(i.get("unit_price") or 0) <= max(r["price"], pl.raised(r["printed"], name)) + 0.011
+
+    moved = any(up(i) for s in d.get("sections") or [] for i in s.get("items") or [])
     return f"{name}, prices brought up to {when:%B %Y}" if moved else name
 
 

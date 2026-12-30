@@ -134,6 +134,14 @@ def _list_prices() -> dict:
     return out
 
 
+@lru_cache(maxsize=None)
+def _printed_prices() -> dict:
+    out = {}
+    for r in pl.list_rows():
+        out.setdefault((r["description"].lower(), r["unit"].upper()), {})[r["price_list"]] = r["printed"]
+    return out
+
+
 def _pick(found: dict | None, plist: str):
     """The list's own figure, else the same market's other month; None when neither is loaded."""
     if not found:
@@ -158,6 +166,9 @@ def material(item: dict, plist: str = "") -> float | None:
         m = 0.0
     if m is None and unit == "EA":
         m = _pick(_parts().get((base, unit)) or _parts().get((PARTS.get(base, ""), unit)), plist)
+    elif m and "per specs from ind" not in desc:            # the cost files are as of the list's month: raise them as far as the price is
+        today, printed = _pick(_list_prices().get((desc, unit)), plist), _pick(_printed_prices().get((desc, unit)), plist)
+        m *= min(max(price / printed, 1.0), max(today / printed, 1.0)) if printed and today else 1.0
     return m if m is not None and m <= price else None
 
 
@@ -254,7 +265,7 @@ def work_out(data: dict, plist: str | None = None) -> list[dict]:
                 r["status"] = "tear-out only"
             elif r["left_off"]:
                 r["status"] = "left off"
-            elif low >= amount:
+            elif low >= min(amount, printed_minimum(t, plist) or amount):      # reached it as the list printed it: still right
                 r["status"] = "ok"
             elif not need:
                 r["status"], r["short"] = "add", r2(amount - low)

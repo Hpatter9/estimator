@@ -152,11 +152,11 @@ def shape(d) -> list[str]:
 
 @lru_cache(maxsize=None)
 def _lists() -> dict:
-    """{list: {(description, unit): (today's price, the price printed on the list)}}. An estimate is right at either, or
-    between them: it was priced on some day since the list came out."""
+    """{list: {(description, unit): (today's price, the lowest it has been, the highest)}}. An estimate is right anywhere
+    between: it was priced on some day since the list came out."""
     out = {}
     for r in pl.list_rows():
-        out.setdefault(r["price_list"], {})[(r["description"].lower(), r["unit"].upper())] = (r["price"], r["printed"])
+        out.setdefault(r["price_list"], {})[(r["description"].lower(), r["unit"].upper())] = (r["price"], min(r["price"], r["printed"]), max(r["price"], pl.raised(r["printed"], r["price_list"])))
     return out
 
 
@@ -205,9 +205,9 @@ def prices(d, lines, plist):
         if LAB.search(f"{i['description']} {i.get('note') or ''}"):
             continue                        # a lab-matched material: the list has the labor only, the report has the price
         k = _key(i)
-        listed, printed = here.get(k) or (None, None)
+        listed, least, most = here.get(k) or (None, None, None)
         if is_minimum(i["description"]):
-            if listed and price > max(listed, printed) * 1.02:
+            if listed and price > most * 1.02:
                 look.append(f"{what}: ${price:,.2f} is more than the list's whole minimum, ${listed:,.2f}")
             continue
         if src == "price_list":
@@ -216,7 +216,7 @@ def prices(d, lines, plist):
                     absent.append(i["description"][:70])
             elif price > listed * 3 or price < listed / 3:
                 say.append(f"{what}: priced ${price:,.2f} per {i.get('unit')}, the {same} list has ${listed:,.2f}")
-            elif same == plist and not min(listed, printed) - max(0.011, listed * 0.005) <= price <= max(listed, printed) + max(0.011, listed * 0.005):
+            elif same == plist and not least - max(0.011, listed * 0.005) <= price <= most + max(0.011, listed * 0.005):
                 off.append(f"{i['description'][:60]} (${price:,.2f}, list ${listed:,.2f})")
         else:
             past = _book().get(k)

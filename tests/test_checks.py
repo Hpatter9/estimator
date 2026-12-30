@@ -48,7 +48,7 @@ def price_files(tmp_path_factory, monkeypatch):
 
 
 def clear():
-    for f in (ce._lists, ce._book, lm._materials, lm._parts, lm._list_prices):
+    for f in (ce._lists, ce._book, lm._materials, lm._parts, lm._list_prices, lm._printed_prices):
         f.cache_clear()
 
 
@@ -282,6 +282,30 @@ def test_split_comes_from_the_trade_summary_a_part_or_the_lab_matched_line(price
                 [("DRY X", "1/2\" - drywall per LF - up to 2' tall", "LF", .1, 2, LIST)])
     clear()
     assert trades(d)[("Drywall", "")]["labor"] == 480
+
+
+def test_material_goes_up_with_the_price_and_an_old_minimum_still_counts(price_files, monkeypatch):
+    dated = "CODE8X_OCT26"
+    monkeypatch.setattr(pl, "LIST", price_files("dated.csv", ["description", "unit", "price", "price_list"], [(*r, dated) for r in PRICES]))
+    clear()
+    r = next(x for x in lm.pl.list_rows(dated) if x["description"].startswith("1/2\" - drywall per LF"))
+    price_files("trade.csv", ["code", "description", "unit", "hours_per_unit", "material_per_unit", "price_list"],
+                [("DRY X", r["description"], r["unit"], .1, round(r["printed"] * .9, 2), dated)])
+    line = lambda price: {"description": r["description"], "unit": r["unit"], "unit_price": price, "price_source": "price_list"}
+    try:
+        clear()
+        then = lm.material(line(r["printed"]), dated)
+        monkeypatch.setenv("FOREFRONT_TODAY", "2027-10-15")
+        clear()
+        now = lm.pl.raised(r["printed"], dated)
+        assert abs(lm.material(line(now), dated) / now - then / r["printed"]) < 1e-6       # the same share, not all labor
+        assert lm.material(line(r["printed"]), dated) == then                                # priced when the list was new
+        low = lm.printed_minimum("Electrical", dated)
+        assert lm.minimum_for("Electrical", dated)[0] > low
+        d = good(price_list=dated, sections=[{"name": "Kitchen", "items": [outlet(low / 25)]}])
+        assert trades(d)[("Electrical", "")]["status"] == "ok"
+    finally:
+        clear()
 
 
 def test_options_count_only_what_the_base_lacks_and_units_together():

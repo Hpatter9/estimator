@@ -32,6 +32,8 @@ import sys
 from collections import OrderedDict, defaultdict
 from pathlib import Path
 
+import price_lookup as pl
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 WHOLE = "Whole job"
@@ -361,6 +363,7 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
     cotality = "Cotality" in str(b.get("kind") or "")
     lists = {str(d.get("price_list") or "").upper() for d in (a, b)}
     other_month = len(lists - {""}) == 2
+    raise_share = (1 + pl.MONTHLY) ** min(pl.behind(a.get("price_list") or ""), pl.MOST_MONTHS) - 1
     out: dict = {k: [] for k in ("missing_from_theirs", "removed_not_put_back", "short", "priced_low", "covered_differently", "own_prices",
                                  "theirs_higher", "ours_to_check")}
     month = {"amount": 0.0, "items": 0}
@@ -477,8 +480,8 @@ def compare(a: dict, b: dict, aliases: dict | None = None) -> dict:
             worth = round(step * both, 2)
             if abs(step) < 0.005:
                 continue
-            # Ours can be the same list brought up to today (price_lookup.py), a percent or two at most.
-            if other_month and abs(step) <= 0.07 * their_price or 0 < step <= max(0.011, 0.025 * their_price):
+            # Ours can be the same list brought up to today: higher by that raise and no more (nothing in the list's own month).
+            if other_month and abs(step) <= 0.07 * their_price or 0 < step <= their_price * raise_share + (0.011 if raise_share else 0):
                 month["amount"], month["items"] = round(month["amount"] + worth, 2), month["items"] + 1
             elif step > 0:
                 out["priced_low"].append(entry(row, **lines_kw, their_price=their_price, ask_total=worth))

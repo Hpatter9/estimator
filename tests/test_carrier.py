@@ -203,6 +203,18 @@ def test_missing_short_coats_and_price(compared):
     assert compared["price_month"]["items"] == 1        # 13.00 against 12.80 is the month, not an ask
 
 
+def test_the_same_list_forgives_only_the_months_since(monkeypatch):
+    cmp = load("compare_estimates")
+    ours = json.loads(json.dumps(OURS))
+    theirs = json.loads(json.dumps(THEIRS))
+    ours["price_list"] = theirs["price_list"] = "CODE8X_OCT26"
+    counted = lambda: cmp.compare(ours, theirs, {"Primary Bath": "Master Bathroom"})["price_month"]["items"]
+    monkeypatch.setenv("FOREFRONT_TODAY", "2026-10-15")
+    assert counted() == 0                               # nothing was raised, so 13.00 against 12.80 is an ask
+    monkeypatch.setenv("FOREFRONT_TODAY", "2027-10-15")
+    assert counted() >= 1
+
+
 def test_their_estimate_against_itself_and_what_isnt_ours(compared):
     own = {x["what"]: x for x in compared["own_prices"]}
     assert "line 10" in own["Carpet"]["why"] and "line 5" in own["Carpet"]["why"]
